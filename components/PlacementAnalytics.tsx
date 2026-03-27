@@ -127,7 +127,7 @@ export default function PlacementAnalytics() {
                                     <div className="text-4xl font-bold text-green-600 mb-2">
                                         {companyDataForYear.length}
                                     </div>
-                                    <div className="text-sm text-secondary-dark">Partner Companies</div>
+                                    <div className="text-sm text-secondary-dark">Placed Companies</div>
                                 </div>
                             </CardContent>
                         </Card>
