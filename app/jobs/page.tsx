@@ -19,7 +19,7 @@ export default function JobsPage() {
 
     const fetchJobs = async () => {
         try {
-            const res = await fetch('/api/jobs')
+            const res = await fetch('/api/jobs?limit=1000')
             const data = await res.json()
             setJobs(data.jobs || [])
         } catch (error) {

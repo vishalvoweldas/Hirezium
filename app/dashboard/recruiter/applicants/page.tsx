@@ -38,7 +38,7 @@ export default function ApplicantsPage() {
     const fetchJobs = async () => {
         const token = localStorage.getItem('token')
         try {
-            const res = await fetch('/api/jobs', {
+            const res = await fetch('/api/jobs?mine=true', {
                 headers: { Authorization: `Bearer ${token}` },
             })
             const data = await res.json()

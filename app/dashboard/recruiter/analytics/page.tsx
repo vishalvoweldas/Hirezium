@@ -148,7 +148,7 @@ export default function AnalyticsPage() {
                     <CardContent>
                         {data && data.placementsByJob.length > 0 ? (
                             <ResponsiveContainer width="100%" height={400}>
-                                <BarChart data={data.placementsByJob.slice(0, 10)}>
+                                <BarChart data={data.placementsByJob}>
                                     <CartesianGrid strokeDasharray="3 3" />
                                     <XAxis
                                         dataKey="jobTitle"

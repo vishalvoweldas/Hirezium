@@ -73,9 +73,14 @@ async function uploadStageFileHandler(
         const buffer = Buffer.from(arrayBuffer)
 
         // Parse file to extract candidate emails
+        // Parse file to extract candidate emails and export timestamp
         let passedCandidateEmails: string[]
+        let exportTimestamp: Date | undefined
+
         try {
-            passedCandidateEmails = await parseUploadedFile(buffer, file.name)
+            const parsed = await parseUploadedFile(buffer, file.name)
+            passedCandidateEmails = parsed.emails
+            exportTimestamp = parsed.exportTimestamp
         } catch (error: any) {
             return NextResponse.json(
                 { error: error.message || 'Failed to parse file' },
@@ -98,6 +103,9 @@ async function uploadStageFileHandler(
                 status: {
                     notIn: ['REJECTED', 'SELECTED'],
                 },
+                ...(exportTimestamp && {
+                    appliedAt: { lte: exportTimestamp },
+                }),
             },
             include: {
                 candidate: {

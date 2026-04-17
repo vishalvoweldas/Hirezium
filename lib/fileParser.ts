@@ -1,9 +1,14 @@
 import * as XLSX from 'xlsx'
 
+export interface ParsedFileResult {
+    emails: string[]
+    exportTimestamp?: Date
+}
+
 /**
  * Extract email addresses from Excel file buffer
  */
-export async function parseExcelFile(buffer: Buffer): Promise<string[]> {
+export async function parseExcelFile(buffer: Buffer): Promise<ParsedFileResult> {
     try {
         const workbook = XLSX.read(buffer, { type: 'buffer' })
         const sheetName = workbook.SheetNames[0]
@@ -28,8 +33,23 @@ export async function parseExcelFile(buffer: Buffer): Promise<string[]> {
             }
         }
 
-        // Remove duplicates
-        return [...new Set(emails)]
+        // Extract timestamp from SysMetadata sheet if it exists
+        let exportTimestamp: Date | undefined = undefined
+        if (workbook.SheetNames.includes('SysMetadata')) {
+            const metaSheet = workbook.Sheets['SysMetadata']
+            const metaData = XLSX.utils.sheet_to_json(metaSheet) as any[]
+            if (metaData && metaData.length > 0 && metaData[0].ExportTimestamp) {
+                exportTimestamp = new Date(metaData[0].ExportTimestamp)
+            }
+        }
+
+        // Remove duplicates and return
+        const uniqueEmails = [...new Set(emails)]
+
+        return {
+            emails: uniqueEmails,
+            exportTimestamp
+        }
     } catch (error) {
         console.error('Error parsing Excel file:', error)
         throw new Error('Failed to parse Excel file. Please ensure it is a valid .xlsx file.')
@@ -40,7 +60,7 @@ export async function parseExcelFile(buffer: Buffer): Promise<string[]> {
  * Extract email addresses from PDF file buffer
  * Note: PDF support temporarily disabled due to Next.js compatibility issues
  */
-export async function parsePDFFile(buffer: Buffer): Promise<string[]> {
+export async function parsePDFFile(buffer: Buffer): Promise<ParsedFileResult> {
     throw new Error('PDF parsing is currently not supported. Please use Excel (.xlsx) files instead.')
 }
 
@@ -51,7 +71,7 @@ export async function parsePDFFile(buffer: Buffer): Promise<string[]> {
 export async function parseUploadedFile(
     buffer: Buffer,
     filename: string
-): Promise<string[]> {
+): Promise<ParsedFileResult> {
     const extension = filename.toLowerCase().split('.').pop()
 
     if (extension === 'xlsx' || extension === 'xls') {

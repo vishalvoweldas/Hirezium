@@ -68,6 +68,11 @@ export function generateExcel(data: any[]): Buffer {
     const workbook = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(workbook, worksheet, 'Applicants')
 
+    // Add hidden metadata sheet for safe stage upload
+    const metaData = [{ ExportTimestamp: Date.now() }]
+    const metaSheet = XLSX.utils.json_to_sheet(metaData)
+    XLSX.utils.book_append_sheet(workbook, metaSheet, 'SysMetadata')
+
     // Set column widths
     const maxWidth = 50
     const wscols = Object.keys(data[0] || {}).map(() => ({ wch: maxWidth }))

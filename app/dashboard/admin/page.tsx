@@ -48,14 +48,20 @@ export default function AdminDashboard() {
     const fetchStats = async () => {
         const token = localStorage.getItem('token')
         try {
-            const [recruitersRes, jobsRes, appsRes] = await Promise.all([
+            const [recruitersRes, jobsRes, appsRes, candidatesRes, allRecruitersRes] = await Promise.all([
                 fetch('/api/admin/recruiters?status=PENDING', {
                     headers: { Authorization: `Bearer ${token}` },
                 }),
-                fetch('/api/jobs', {
+                fetch('/api/jobs?limit=1000', {
                     headers: { Authorization: `Bearer ${token}` },
                 }),
                 fetch('/api/applications', {
+                    headers: { Authorization: `Bearer ${token}` },
+                }),
+                fetch('/api/admin/candidates', {
+                    headers: { Authorization: `Bearer ${token}` },
+                }),
+                fetch('/api/admin/recruiters?status=APPROVED', {
                     headers: { Authorization: `Bearer ${token}` },
                 }),
             ])
@@ -63,11 +69,16 @@ export default function AdminDashboard() {
             const recruiters = await recruitersRes.json()
             const jobs = await jobsRes.json()
             const apps = await appsRes.json()
+            const candidates = await candidatesRes.json()
+            const allRecruiters = await allRecruitersRes.json()
+
+            const candidateCount = candidates.candidates?.length || 0
+            const recruiterCount = allRecruiters.recruiters?.length || 0
 
             setStats({
-                totalUsers: 0, // Would need a separate endpoint
+                totalUsers: candidateCount + recruiterCount,
                 pendingRecruiters: recruiters.recruiters?.length || 0,
-                totalJobs: jobs.jobs?.length || 0,
+                totalJobs: jobs.pagination?.total ?? jobs.jobs?.length ?? 0,
                 totalApplications: apps.applications?.length || 0,
             })
         } catch (error) {
@@ -144,7 +155,7 @@ export default function AdminDashboard() {
                             <Users className="h-4 w-4 text-muted-foreground" />
                         </CardHeader>
                         <CardContent>
-                            <div className="text-2xl font-bold">{stats.totalUsers || 'N/A'}</div>
+                            <div className="text-2xl font-bold">{stats.totalUsers}</div>
                             <p className="text-xs text-muted-foreground">All roles</p>
                         </CardContent>
                     </Card>

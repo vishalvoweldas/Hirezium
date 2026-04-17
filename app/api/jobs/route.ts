@@ -1,13 +1,48 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { requireRole, requireAuth, AuthenticatedRequest } from '@/lib/middleware'
+import { requireRole, requireAuth, AuthenticatedRequest, getTokenFromRequest } from '@/lib/middleware'
+import { verifyToken } from '@/lib/auth'
 import { jobSchema } from '@/lib/validation'
 import { UserRole } from '@prisma/client'
 
 // GET /api/jobs - List jobs with filters (public)
+// GET /api/jobs?mine=true - List ALL jobs for the authenticated recruiter (no limit)
 export async function GET(request: NextRequest) {
     try {
         const { searchParams } = new URL(request.url)
+
+        // Recruiter-scoped mode: return every job belonging to the calling recruiter
+        if (searchParams.get('mine') === 'true') {
+            const token = getTokenFromRequest(request)
+            if (!token) {
+                return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+            }
+            const payload = verifyToken(token)
+            if (!payload) {
+                return NextResponse.json({ error: 'Unauthorized - Invalid token' }, { status: 401 })
+            }
+
+            const recruiterJobs = await prisma.job.findMany({
+                where: { recruiterId: payload.userId },
+                include: {
+                    recruiter: {
+                        include: { recruiterProfile: true },
+                    },
+                    _count: { select: { applications: true } },
+                },
+                orderBy: { createdAt: 'desc' },
+            })
+
+            return NextResponse.json({
+                jobs: recruiterJobs.map(j => ({ ...j, applicantCount: j._count.applications })),
+                pagination: {
+                    page: 1,
+                    limit: recruiterJobs.length,
+                    total: recruiterJobs.length,
+                    totalPages: 1,
+                },
+            })
+        }
 
         const keyword = searchParams.get('keyword') || ''
         const location = searchParams.get('location') || ''

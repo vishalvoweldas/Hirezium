@@ -59,7 +59,7 @@ export default function RecruiterDashboard() {
     const token = localStorage.getItem("token");
     try {
       console.log("Fetching stats...", new Date().toLocaleTimeString());
-      const res = await fetch("/api/jobs", {
+      const res = await fetch("/api/jobs?mine=true", {
         headers: { Authorization: `Bearer ${token}` },
       });
       const data = await res.json();

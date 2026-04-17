@@ -77,7 +77,7 @@ async function getPlacementsHandler(request: AuthenticatedRequest) {
 
         return NextResponse.json({
             totalPlacements,
-            placementsByJob: placementsByJob.filter(j => j.selectedCount > 0 || j.totalApplications > 0),
+            placementsByJob,
             placementsByMonth,
             summary: {
                 totalJobs: jobs.length,
