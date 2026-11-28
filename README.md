@@ -1,173 +1,228 @@
-# Hirezium - Modern SaaS Job Portal
+# Hirezium
 
-A production-ready job portal SaaS featuring a comprehensive multi-stage recruitment workflow, 3-layer authentication (Admin, Recruiter, Candidate), and built with Next.js 15, Prisma, and PostgreSQL.
+> **Where Talent Meets Opportunity.**
 
-## 🚀 Key Features
+A modern, production-grade, two-sided recruitment SaaS platform built with **Next.js 15 (App Router)**, **React 19**, **TypeScript 5**, **Tailwind CSS**, and **Prisma ORM** with **PostgreSQL**.
 
-- **3-Layer Authentication**: Secure access for Admin, Recruiter (requires admin approval), and Candidate roles.
-- **Multi-Stage Recruitment**: Define and track candidates through 1-10 customizable interview rounds.
-- **Job Management**: Advanced tools for recruiters to post, edit, and manage job listings.
-- **Application Tracking System (ATS)**: Integrated candidate tracking with visual progress indicators.
-- **Data Export & Analytics**: Export applicant details to Excel/PDF and visualize placement trends.
-- **Bulk Communication**: Personalized email campaigns via Excel/CSV uploads with dynamic placeholders.
-- **Modern UI/UX**: Premium gradient theme (#124A59 → #08262C), glassmorphism effects, and fully responsive design.
-- **Automated Notifications**: Real-time email alerts for applications, stage updates, and selection.
-
-## � User Roles & Workflow
-
-### 1. Admin
-- **Role**: System overseer.
-- **Responsibilities**: Approving new Recruiter registrations, managing system-wide settings, and viewing high-level analytics.
-- **Workflow**: Log in -> Review pending Recruiters -> Approve/Reject -> Monitor platform activity.
-
-### 2. Recruiter
-- **Role**: Talent seeker.
-- **Responsibilities**: Posting jobs, defining interview stages (1-10 rounds), managing applicants, and exporting data.
-- **Workflow**: Register -> Wait for Approval -> Post Job -> Review Applications -> Move Candidates through Stages -> Select/Reject.
-
-### 3. Candidate
-- **Role**: Job seeker.
-- **Responsibilities**: Building a profile, searching for jobs, and applying with resumes.
-- **Workflow**: Sign up -> Complete Profile -> Search Jobs -> Apply -> Track Status in Real-time.
+Hirezium establishes a balanced digital recruitment ecosystem designed equally for **job seekers** (50%) and **employers / recruiters** (50%). It streamlines discovery, candidate outreach, multi-stage hiring workflows, and real-time candidate tracking without the friction of legacy job boards or traditional staffing agencies.
 
 ---
 
-## �📋 Prerequisites
+## 🌟 Key Capabilities
 
-- Node.js 18+ and npm
-- PostgreSQL database (Neon, Supabase, or local instance)
-- Cloudinary account for secure file storage
-- Gmail or SMTP service for automated emails
+### 👥 Candidate-Centric Experience
+- **Smart Job Discovery**: Browse open positions with real-time keyword search and multidimensional filters (department, employment type, location, work mode, experience level).
+- **Streamlined Applications**: 1-click application modal with Cloudinary-backed resume uploading (PDF, DOCX).
+- **Candidate Hub**: Dedicated portal (`/candidate`) to manage profiles, track active application statuses in real time, view saved jobs, and configure account settings.
+- **Visual Stage Progress Tracker**: Clear progress indicators showing current interview stage progression (Stage 1 through 10, Selected, or Rejected).
 
-## 🛠️ Installation & Setup
+### 🏢 Recruiter & Employer Suite
+- **Multi-Stage Hiring Pipeline**: Create job postings with 1 to 10 customizable interview/evaluation rounds.
+- **Automated Stage Progression via Excel**: Upload `.xlsx` result sheets to advance qualifying candidates to the next round, automatically update statuses, and dispatch real-time email notifications.
+- **Applicant Tracking System (ATS)**: Centralized pipeline view to filter candidates by stage, review resumes, inspect candidate details, and download applicant rosters.
+- **Bulk Communication Engine**: Compose and dispatch personalized email campaigns directly to candidate lists using Excel/CSV uploads with dynamic merge tags (`{{CandidateName}}`, etc.).
+- **Placement Analytics**: Interactive charts powered by Recharts tracking conversion funnels, stage breakdowns, and year-over-year placement performance.
 
-### 1. Clone the project and install dependencies
+### 🛡️ Admin Governance & Security
+- **Recruiter Approval Workflow**: Recruiter registrations require administrative review and verification before job postings can go live.
+- **Stateless Session Security**: JWT-based session management with Bcrypt password hashing and role-based route middleware.
+- **Type-Safe Validation**: Comprehensive Zod schemas guarding all API endpoints, client forms, and data mutations.
 
+---
+
+## 🎨 Design System & Brand Palette
+
+Hirezium follows a modern, accessible recruitment SaaS design system characterized by clean layouts, restrained glassmorphism on dark panels, subtle borders, and high-contrast call-to-actions.
+
+| Color Name | Hex Code | Purpose |
+| :--- | :--- | :--- |
+| **Deep Navy** | `#061D29` | Primary dark surface, hero cards, global headers |
+| **Midnight Teal** | `#0B3048` | Secondary dark backgrounds, card containers |
+| **Neon Lime** | `#B9F12F` | Primary CTA buttons, badges, visual accents |
+| **Lime Hover** | `#CCFF33` | Interactive button hover and focus states |
+| **Off White** | `#FAF9F6` | Primary light page background |
+| **Light Section Background** | `#F8F7F3` | Alternating section backgrounds, light cards |
+| **Dark Secondary Text** | `#A9BEC7` | Muted typography on dark panels |
+| **Light Secondary Text** | `#536B7B` | Muted typography on light panels |
+
+---
+
+## 📐 Application Routes
+
+### Public Pages
+- `/` — Homepage featuring dual hero CTAs, live platform statistics, partner ticker, interactive 6-step recruitment workflow, testimonials, and dual action banners.
+- `/jobs` — Job exploration directory with search filters and dynamic pagination.
+- `/jobs/[id]` — Detailed job opening page with company details, role requirements, and direct application modal.
+- `/hire-talent` — Employer portal for submitting hiring specifications and recruitment campaigns.
+- `/services` — Comprehensive breakdown of Hirezium's recruitment marketing, candidate outreach, and ATS capabilities.
+- `/about-us` — Redesigned two-sided platform identity ("One Platform. Endless Possibilities.", Mission & Vision, Core Values, Audience Breakdown).
+- `/contact-us` — Direct inquiry form, office locations, communication channels, and FAQ accordion.
+- `/login` & `/signup` — Authentication entry points with role selection (Candidate vs. Recruiter).
+- `/forgot-password` & `/reset-password` — Secure password recovery flow with expiring tokens.
+
+### Candidate Dashboard (`/candidate/*`)
+- `/candidate/dashboard` — Overview of active applications, application milestones, and recommended jobs.
+- `/candidate/applications` — Real-time tracking of submitted applications with stage progression badges.
+- `/candidate/saved` — Bookmarked jobs library.
+- `/candidate/profile` — Comprehensive candidate profile builder (experience, skills, CTC, resume management).
+- `/candidate/settings` — Account security, email preferences, and password settings.
+
+### Recruiter Dashboard (`/dashboard/recruiter/*`)
+- `/dashboard/recruiter` — Recruiter metrics overview (active jobs, total applications, pending evaluations).
+- `/dashboard/recruiter/jobs` — Job management table (activate, pause, edit, view applicants).
+- `/dashboard/recruiter/jobs/new` — Job creation wizard with configurable stages (1–10 rounds).
+- `/dashboard/recruiter/jobs/[id]/edit` — Edit active job details and stage configuration.
+- `/dashboard/recruiter/applicants` — Multi-job applicant review directory.
+- `/dashboard/recruiter/applicants/[jobId]/stages` — Candidate stage management and Excel stage progression upload.
+- `/dashboard/recruiter/email` — Bulk email campaign dispatcher with file upload and dynamic placeholders.
+- `/dashboard/recruiter/analytics` — Visual analytics on candidate conversion and placement trends.
+- `/dashboard/placements/manage` — Placement statistics management.
+
+### Admin Dashboard (`/dashboard/admin/*`)
+- `/dashboard/admin` — System overview, user distribution, and security metrics.
+- `/dashboard/admin/recruiters` — Recruiter account verification and approval queue.
+
+---
+
+## 🛠️ Technology Stack
+
+| Layer | Technologies |
+| :--- | :--- |
+| **Framework** | [Next.js 15](https://nextjs.org/) (App Router, Server Actions, API Route Handlers) |
+| **User Interface** | [React 19](https://react.dev/), [Tailwind CSS](https://tailwindcss.com/), [Radix UI](https://www.radix-ui.com/), [Lucide React](https://lucide.dev/) |
+| **Data & ORM** | [Prisma ORM 5.22](https://www.prisma.io/), [PostgreSQL](https://www.postgresql.org/) ([Neon Serverless](https://neon.tech/)) |
+| **Authentication** | JSON Web Tokens (`jsonwebtoken`), `bcryptjs`, HttpOnly Cookies |
+| **Validation** | [Zod](https://zod.dev/) (Type-safe schema validation across client and server) |
+| **File Storage** | [Cloudinary](https://cloudinary.com/) (Secure authenticated PDF/DOCX resume storage) |
+| **Email Delivery** | [Nodemailer](https://nodemailer.com/) (Transactional emails, status updates, bulk outreach) |
+| **Data Processing** | [SheetJS (xlsx)](https://sheetjs.com/) (Excel applicant export and stage upload parsing) |
+| **Visualizations** | [Recharts](https://recharts.org/) (Placement and conversion charts) |
+| **SEO & Crawlers** | Native App Router `robots.ts`, `sitemap.ts`, Open Graph, JSON-LD Schema |
+
+---
+
+## 🚀 Getting Started
+
+### 1. Prerequisites
+- **Node.js**: `v18.18.0` or higher (Node 20+ recommended)
+- **Package Manager**: `npm` (v9+)
+- **Database**: PostgreSQL database instance (e.g. Neon, Supabase, or local PostgreSQL)
+- **Storage**: Free Cloudinary account for resume uploads
+- **Email**: SMTP server or Gmail account with an App Password
+
+### 2. Installation
 ```bash
-cd hirezium
+# Clone the repository
+git clone https://github.com/vishalvoweldas/Hirezium.git
+cd Hirezium
+
+# Install dependencies
 npm install
 ```
 
-### 2. Configure Environment Variables
-
-Create a `.env` file in the root directory and populate it with your credentials:
+### 3. Environment Configuration
+Copy `.env.example` to `.env` and fill in your credentials:
+```bash
+cp .env.example .env
+```
 
 ```env
-# Database Connection
-DATABASE_URL="your-postgresql-connection-string"
+# Database
+DATABASE_URL="postgresql://username:password@ep-example.pooler.neon.tech/hirezium?sslmode=require"
 
 # Authentication
-JWT_SECRET="your-secure-jwt-secret"
+JWT_SECRET="your-ultra-secure-random-secret-key-min-32-chars"
 
-# Cloudinary (File Storage)
+# Cloudinary
 CLOUDINARY_CLOUD_NAME="your-cloud-name"
 NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME="your-cloud-name"
 CLOUDINARY_API_KEY="your-api-key"
 CLOUDINARY_API_SECRET="your-api-secret"
 
-# Email (SMTP)
+# SMTP Email
 EMAIL_HOST="smtp.gmail.com"
 EMAIL_PORT="587"
 EMAIL_USER="your-email@gmail.com"
-EMAIL_PASSWORD="your-app-password"
-EMAIL_FROM="Hirezium <noreply@yourdomain.com>"
+EMAIL_PASSWORD="your-google-app-password"
+EMAIL_FROM="Hirezium <noreply@hirezium.com>"
 
-# App Configuration
+# App URL
 NEXT_PUBLIC_APP_URL="http://localhost:3000"
 ```
 
-### 3. Initialize Database
-
-Run the following commands to set up your schema and generate the client:
-
+### 4. Database Setup
+Synchronize the Prisma schema with your database and generate the Prisma Client:
 ```bash
 npx prisma generate
 npx prisma db push
 ```
 
-### 4. Seed Initial Data (Optional)
-
-To populate the database with sample jobs and default users for testing:
-
+*(Optional)* Seed sample job openings and demo profiles:
 ```bash
 npx tsx prisma/seed.ts
 ```
 
-> [!NOTE]
-> Default credentials for seeded users are outputted to the console after the script runs.
-
-### 5. Start Development Server
-
+### 5. Run Development Server
 ```bash
 npm run dev
 ```
+Open [http://localhost:3000](http://localhost:3000) in your browser.
 
-Visit [http://localhost:3000](http://localhost:3000) to view the portal.
+---
 
-## 🏗️ Project Architecture
+## 🧪 Testing & Verification Suites
 
+Hirezium includes an automated test and verification suite in `scripts/`:
+
+```bash
+# 1. Verify TypeScript types (Zero errors required)
+npx tsc --noEmit
+
+# 2. Run ESLint code quality checks
+npm run lint
+
+# 3. Verify static asset casing and existence (23 assets checked)
+npx tsx scripts/validate_assets.ts
+
+# 4. Verify candidate and recruiter workflows (Isolated, zero database writes)
+npx tsx scripts/verify_workflows_isolated.ts
+
+# 5. Run full production smoke test suite against running server (27 tests)
+npx tsx scripts/run_production_test_suite.ts
+
+# 6. Automated server lifecycle test (starts server, runs all checks, terminates)
+npx tsx scripts/test_with_server.ts
 ```
-hirezium/
-├── app/                  # Next.js App Router (Pages & API)
-│   ├── api/              # Backend API endpoints
-│   ├── (auth)/           # Authentication flows
-│   ├── dashboard/        # Role-specific user interfaces
-│   └── jobs/             # Public job listings and applications
-├── components/           # Reusable UI components (Shadcn UI)
-├── lib/                  # Shared utilities, validation, and core logic
-├── prisma/               # Database schema and migration tracking
-└── public/               # Static assets
+
+---
+
+## 📦 Production Build
+
+```bash
+# Build optimized production bundle
+npm run build
+
+# Start production server
+npm run start
 ```
 
-## 🎨 Tech Stack & Usage
+---
 
-### Frontend
-- **Next.js 15 (App Router)**: Core framework for server-side rendering, routing, and API handling.
-- **React 19**: UI library for building interactive components and managing application state.
-- **Tailwind CSS**: Utility-first CSS framework used for all styling and responsive design.
-- **Shadcn UI**: High-quality UI component library built on Radix UI, used for modals, buttons, forms, and tables.
-- **Lucide React**: Icon library used across all dashboards and portal pages.
+## 📚 Further Documentation
 
-### Backend & Database
-- **Next.js API Routes**: Serverless functions handling all backend logic, authentication, and data transactions.
-- **Prisma ORM**: Type-safe database client used for all PostgreSQL interactions and migrations.
-- **PostgreSQL (Neon/Supabase)**: Relational database used for storing users, jobs, applications, and profiles.
-- **Bcryptjs**: Used for secure password hashing during signup and authentication.
-- **JSON Web Tokens (JWT)**: Secure stateless authentication for protecting routes and API endpoints.
+- [Setup & Deployment Guide](file:///c:/Users/ADMIN/Hirezium/SETUP_GUIDE.md) — Comprehensive environment and production deployment instructions.
+- [Stage Upload & Excel Progression Guide](file:///c:/Users/ADMIN/Hirezium/STAGE_UPLOAD_GUIDE.md) — Detailed guide for recruiters on multi-stage candidate workflows and spreadsheet formatting.
 
-### Integrations & Services
-- **Cloudinary**: Cloud-based storage for candidate resumes, using secure server-side signed uploads.
-- **Nodemailer / Gmail SMTP**: Service for sending automated email notifications (application status, stage updates).
-- **XLSX / jsPDF**: Libraries used for exporting applicant data to Excel spreadsheets and PDF documents.
-- **Zod**: TypeScript-first schema validation for both client-side forms and server-side API requests.
+---
 
-## 🔄 Data Flow & Backend Management
+## 👤 Author & Maintainer
 
-### 1. Request Lifecycle
-- **Client Request**: Frontend (React) sends a request to a Next.js API route.
-- **Middleware**: The request passes through `lib/middleware.ts` for JWT authentication and RBAC.
-- **Validation**: Incoming data is validated against Zod schemas in `lib/validation.ts`.
-- **API Handler**: The specific route handler in `app/api/` processes the request logic.
-- **ORM Interaction**: The handler uses `lib/prisma.ts` to interact with the PostgreSQL database.
-- **Response**: The server returns a JSON response with the appropriate HTTP status code.
+- **GitHub**: [@vishalvoweldas](https://github.com/vishalvoweldas)
+- **Repository**: [https://github.com/vishalvoweldas/Hirezium.git](https://github.com/vishalvoweldas/Hirezium.git)
+- **Contact**: `vishalvoweldas67@gmail.com`
 
-### 2. Data Management & Storage
-- **Relational Mapping**: Prisma ORM manages complex relationships between Users, Profiles, Jobs, and Applications.
-- **Cloud Storage**: Resume files (PDF/DOCX) are NOT stored in the database; only URL and PublicID are stored.
-- **State Management**: Application statuses (NEW, REVIEWED, STAGE_1-5, SELECTED, REJECTED) are managed via Enums.
-- **Data Integrity**: Database-level constraints ensure consistency across the SaaS platform.
-
-## 🔒 Security & Performance
-
-- **Signed Uploads**: Resumes are uploaded securely via server-side API endpoints.
-- **RBAC**: Strict role-based access control on all dashboards and API routes.
-- **Data Integrity**: Zod-powered validation on both client and server.
-- **Optimized Assets**: Image optimization and efficient data fetching with Next.js 15.
+---
 
 ## 📄 License
 
 This project is licensed under the MIT License.
-
----
-
-Built with ❤️ for a seamless recruitment experience.

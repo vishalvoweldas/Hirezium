@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Home, Briefcase, FileText, User, LayoutDashboard } from 'lucide-react'
+import { Home, Briefcase, FileText, User, LayoutDashboard, Sparkles, Megaphone } from 'lucide-react'
 
 interface MobileBottomNavProps {
     userRole?: 'CANDIDATE' | 'RECRUITER' | 'ADMIN' | null
@@ -17,6 +17,7 @@ export function MobileBottomNav({ userRole }: MobileBottomNavProps) {
             return [
                 { label: 'Home', href: '/', icon: Home },
                 { label: 'Jobs', href: '/jobs', icon: Briefcase },
+                { label: 'Hire Talent', href: '/hire-talent', icon: Sparkles },
                 { label: 'Login', href: '/auth/login', icon: User },
             ]
         }
@@ -42,6 +43,7 @@ export function MobileBottomNav({ userRole }: MobileBottomNavProps) {
         if (userRole === 'ADMIN') {
             return [
                 { label: 'Dashboard', href: '/dashboard/admin', icon: LayoutDashboard },
+                { label: 'Campaigns', href: '/dashboard/admin/campaigns', icon: Megaphone },
                 { label: 'Jobs', href: '/dashboard/admin/jobs', icon: Briefcase },
                 { label: 'Recruiters', href: '/dashboard/admin/recruiters', icon: User },
             ]
@@ -53,7 +55,7 @@ export function MobileBottomNav({ userRole }: MobileBottomNavProps) {
     const navItems = getNavItems()
 
     return (
-        <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 shadow-2xl z-50">
+        <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-[#FAF9F6]/95 backdrop-blur-md border-t border-[#DDDCD5] shadow-2xl z-50">
             <div className="grid grid-cols-4 gap-1 px-2 py-2">
                 {navItems.map((item) => {
                     const isActive = pathname === item.href
@@ -61,13 +63,13 @@ export function MobileBottomNav({ userRole }: MobileBottomNavProps) {
                         <Link
                             key={item.href}
                             href={item.href}
-                            className={`flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-lg transition-all ${isActive
-                                    ? 'bg-gradient-to-br from-[#124A59] to-[#08262C] text-white'
-                                    : 'text-gray-600 hover:bg-gray-100'
+                            className={`flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-xl transition-all ${isActive
+                                    ? 'bg-[#0B3048] text-[#B9F12F]'
+                                    : 'text-[#536775] hover:bg-black/5 hover:text-[#0B2536]'
                                 }`}
                         >
-                            <item.icon className={`w-5 h-5 ${isActive ? 'text-white' : 'text-gray-600'}`} />
-                            <span className={`text-xs font-medium ${isActive ? 'text-white' : 'text-gray-600'}`}>
+                            <item.icon className={`w-5 h-5 ${isActive ? 'text-[#B9F12F]' : 'text-[#536775]'}`} />
+                            <span className={`text-[11px] font-semibold ${isActive ? 'text-[#B9F12F]' : 'text-[#536775]'}`}>
                                 {item.label}
                             </span>
                         </Link>

@@ -62,7 +62,7 @@ export default function SavedJobsPage() {
                 ) : savedJobs.length === 0 ? (
                     <Card>
                         <CardContent className="py-12 text-center">
-                            <p className="text-gray-500 mb-4">You haven't saved any jobs yet</p>
+                            <p className="text-gray-500 mb-4">You haven&apos;t saved any jobs yet</p>
                             <Link href="/jobs">
                                 <Button>Browse Jobs</Button>
                             </Link>

@@ -110,13 +110,19 @@ model Application {
   appliedAt    DateTime          @default(now())
   updatedAt    DateTime          @updatedAt
   selectedAt   DateTime?
+  utmSource    String?
+  utmMedium    String?
+  utmCampaign  String?
+  consentGiven Boolean           @default(true)
   candidate    User              @relation(fields: [candidateId], references: [id], onDelete: Cascade)
   job          Job               @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  statusHistory ApplicationStatusHistory[]
 
   @@unique([jobId, candidateId])
   @@index([jobId])
   @@index([candidateId])
   @@index([status])
+  @@index([utmSource])
 }
 
 model SavedJob {
@@ -171,6 +177,7 @@ enum ApplicationStatus {
   NEW
   REVIEWED
   SHORTLISTED
+  INTERVIEW
   STAGE_1
   STAGE_2
   STAGE_3
@@ -192,3 +199,197 @@ enum WorkMode {
   REMOTE
   HYBRID
 }
+
+model RecruiterInvitation {
+  id          String           @id @default(cuid())
+  email       String           @unique
+  token       String           @unique
+  companyName String?
+  status      InvitationStatus @default(PENDING)
+  invitedBy   String?
+  expiresAt   DateTime
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@index([email])
+  @@index([token])
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  EXPIRED
+}
+
+enum EnquiryStatus {
+  NEW_ENQUIRY
+  UNDER_REVIEW
+  CLIENT_CONTACTED
+  QUOTATION_SHARED
+  AWAITING_CONFIRMATION
+  CONFIRMED
+  AWAITING_PAYMENT
+  PAYMENT_RECEIVED
+  CAMPAIGN_SCHEDULED
+  JOB_PUBLISHED
+  PROMOTION_IN_PROGRESS
+  COLLECTING_APPLICATIONS
+  REPORT_PREPARED
+  REPORT_DELIVERED
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  PARTIAL
+  PAID
+  REFUNDED
+}
+
+enum CampaignStatus {
+  DRAFT
+  SCHEDULED
+  ACTIVE
+  PAUSED
+  COMPLETED
+  CANCELLED
+}
+
+model ClientEnquiry {
+  id                     String                @id @default(cuid())
+  referenceId            String                @unique
+  contactPerson          String
+  companyName            String
+  designation            String
+  email                  String
+  phone                  String
+  whatsapp               String?
+  companyWebsite         String?
+  location               String?
+  organizationType       String
+  preferredChannels      String[]
+  campaignStartDate      DateTime?
+  campaignDuration       String?
+  budget                 String?
+  hiringUrgency          String?
+  campaignType           String?
+  additionalRequirements String?
+  isConfidential         Boolean               @default(false)
+  privacyConsent         Boolean               @default(true)
+  status                 EnquiryStatus         @default(NEW_ENQUIRY)
+  notes                  String?
+  quotationAmount        Float?
+  quotationDetails       String?
+  jobRoles               EnquiryJobRole[]
+  campaigns              AdvertisingCampaign[]
+  createdAt              DateTime              @default(now())
+  updatedAt              DateTime              @updatedAt
+
+  @@index([referenceId])
+  @@index([email])
+  @@index([status])
+}
+
+model EnquiryJobRole {
+  id                     String        @id @default(cuid())
+  enquiryId              String
+  jobTitle               String
+  vacancies              Int           @default(1)
+  industry               String?
+  location               String?
+  employmentType         String?
+  workMode               String?
+  minExperience          Float?
+  maxExperience          Float?
+  qualification          String?
+  skills                 String[]
+  salaryRange            String?
+  eligibility            String?
+  description            String
+  deadline               DateTime?
+  expectedJoiningDate    DateTime?
+  additionalRequirements String?
+  jdFileUrl              String?
+  enquiry                ClientEnquiry @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
+  createdAt              DateTime      @default(now())
+  updatedAt              DateTime      @updatedAt
+
+  @@index([enquiryId])
+}
+
+model AdvertisingCampaign {
+  id                  String          @id @default(cuid())
+  campaignName        String
+  clientEnquiryId     String?
+  clientName          String
+  clientEmail         String
+  companyName         String
+  channels            String[]
+  startDate           DateTime?
+  endDate             DateTime?
+  status              CampaignStatus  @default(ACTIVE)
+  agreedCharges       Float           @default(0)
+  paymentStatus       PaymentStatus   @default(PENDING)
+  paymentReference    String?
+  instagramReelUrl    String?
+  youtubeVideoUrl     String?
+  linkedInPostUrl     String?
+  otherUrls           String[]
+  jobIds              String[]
+  reportDelivered     Boolean         @default(false)
+  reportDeliveredAt   DateTime?
+  reportDeliveryNotes String?
+  enquiry             ClientEnquiry?  @relation(fields: [clientEnquiryId], references: [id], onDelete: SetNull)
+  exportHistories     ExportHistory[]
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+
+  @@index([status])
+  @@index([paymentStatus])
+}
+
+model ExportHistory {
+  id             String               @id @default(cuid())
+  campaignId     String?
+  jobId          String?
+  exportedBy     String
+  applicantCount Int
+  fileName       String
+  filters        String?
+  createdAt      DateTime             @default(now())
+  campaign       AdvertisingCampaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+
+  @@index([campaignId])
+}
+
+model ContactEnquiry {
+  id          String   @id @default(cuid())
+  name        String
+  email       String
+  phone       String?
+  companyName String?
+  category    String
+  message     String
+  status      String   @default("NEW")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([status])
+  @@index([category])
+}
+
+model ApplicationStatusHistory {
+  id            String            @id @default(cuid())
+  applicationId String
+  status        ApplicationStatus
+  stageName     String?
+  notes         String?
+  changedBy     String?
+  createdAt     DateTime          @default(now())
+  application   Application       @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId])
+  @@index([createdAt])
+}
+

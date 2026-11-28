@@ -16,7 +16,7 @@ interface EnhancedApplicationModalProps {
     onClose: () => void
     profile: any
     jobId: string
-    onSubmit: (data: { coverLetter: string; resumeUrl: string; resumePublicId: string }) => Promise<void>
+    onSubmit: (data: { coverLetter: string; resumeUrl: string; resumePublicId: string; consentGiven?: boolean; utmSource?: string }) => Promise<void>
 }
 
 export default function EnhancedApplicationModal({
@@ -32,6 +32,7 @@ export default function EnhancedApplicationModal({
     const [uploading, setUploading] = useState(false)
     const [submitting, setSubmitting] = useState(false)
     const [success, setSuccess] = useState(false)
+    const [consentAgreed, setConsentAgreed] = useState(true)
 
     // Mandatory Profile States
     const [firstName, setFirstName] = useState('')
@@ -164,6 +165,11 @@ export default function EnhancedApplicationModal({
             return
         }
 
+        if (!consentAgreed) {
+            alert('Please consent to sharing your application details with the hiring employer.')
+            return
+        }
+
         // Validate resume
         let finalResumeUrl = ''
         let finalResumePublicId = ''
@@ -192,7 +198,17 @@ export default function EnhancedApplicationModal({
             // Check if profile needs updating (simplified: always update if we have new values)
             await updateProfile(finalResumeUrl, finalResumePublicId)
 
-            await onSubmit({ coverLetter, resumeUrl: finalResumeUrl, resumePublicId: finalResumePublicId })
+            // Capture UTM source from URL if present
+            const searchParams = new URLSearchParams(window.location.search)
+            const utmSource = searchParams.get('utm_source') || searchParams.get('source') || 'Direct Portal'
+
+            await onSubmit({
+                coverLetter,
+                resumeUrl: finalResumeUrl,
+                resumePublicId: finalResumePublicId,
+                consentGiven: true,
+                utmSource,
+            })
             setSuccess(true)
         } catch (error: any) {
             alert(error.message || 'Failed to submit application')
@@ -382,7 +398,7 @@ export default function EnhancedApplicationModal({
                                             <span className="text-sm font-medium">Use existing resume</span>
                                         </div>
                                         <a
-                                            href={profile.resumeUrl}
+                                            href={`/api/resume/view?url=${encodeURIComponent(profile.resumeUrl)}`}
                                             target="_blank"
                                             rel="noopener noreferrer"
                                             className="text-xs text-blue-600 hover:underline ml-6"
@@ -445,17 +461,31 @@ export default function EnhancedApplicationModal({
                         />
                     </div>
 
+                    {/* Application & Resume Sharing Consent */}
+                    <div className="p-3 bg-[#F2F0E9] border border-[#E6E2D6] rounded-lg flex items-start gap-2.5">
+                        <input
+                            type="checkbox"
+                            id="appConsent"
+                            checked={consentAgreed}
+                            onChange={(e) => setConsentAgreed(e.target.checked)}
+                            className="mt-0.5 h-4 w-4 rounded border-[#E6E2D6] text-[#0B3048] focus:ring-[#0B3048]"
+                        />
+                        <label htmlFor="appConsent" className="text-xs text-[#0B3048] leading-relaxed cursor-pointer">
+                            <strong>Candidate Consent:</strong> I understand and consent that my application details and resume will be securely shared with the employer or authorized recruitment partner associated with this advertised job for evaluation, screening and hiring consideration.
+                        </label>
+                    </div>
+
                     {/* Submit Button */}
-                    <div className="flex gap-3 pt-4 border-t">
+                    <div className="flex gap-3 pt-4 border-t border-[#E6E2D6]">
                         <Button
                             onClick={handleSubmit}
                             disabled={submitting || uploading || !profile}
-                            className="flex-1"
+                            className="flex-1 bg-[#B9F12F] text-[#0B3048] hover:bg-[#CCFF33] font-bold text-sm h-11 shadow-xs transition-all hover:-translate-y-0.5"
                             size="lg"
                         >
-                            {uploading ? 'Uploading Resume...' : submitting ? 'Submitting...' : 'Submit Application'}
+                            {uploading ? 'Uploading Resume...' : submitting ? 'Submitting Application...' : 'Submit Application'}
                         </Button>
-                        <Button variant="outline" onClick={onClose} disabled={submitting || uploading} size="lg">
+                        <Button variant="outline" onClick={onClose} disabled={submitting || uploading} size="lg" className="border-[#E6E2D6] text-[#0B3048] hover:bg-[#F2F0E9]">
                             Cancel
                         </Button>
                     </div>

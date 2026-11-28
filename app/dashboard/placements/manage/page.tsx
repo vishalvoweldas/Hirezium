@@ -100,7 +100,7 @@ export default function PlacementManagementPage() {
                     <CardContent className="pt-6">
                         <h3 className="font-semibold text-primary-dark mb-4">Current Placement Data</h3>
                         <p className="text-sm text-secondary-dark mb-4">
-                            The data you upload will be displayed on the home page in the "Candidates Placed" section.
+                            The data you upload will be displayed on the home page in the &quot;Candidates Placed&quot; section.
                             You can view the current data by visiting the{' '}
                             <Link href="/" className="text-blue-600 hover:underline">
                                 home page

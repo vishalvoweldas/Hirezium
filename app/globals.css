@@ -1,51 +1,55 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&family=Space+Grotesk:wght@300..700&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 222.2 84% 4.9%;
+    --font-inter: 'Inter', system-ui, -apple-system, sans-serif;
+    --font-space-grotesk: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+    --background: 47 24% 96%;
+    --foreground: 204 73% 16%;
     --card: 0 0% 100%;
-    --card-foreground: 222.2 84% 4.9%;
+    --card-foreground: 204 73% 16%;
     --popover: 0 0% 100%;
-    --popover-foreground: 222.2 84% 4.9%;
-    --primary: 193 60% 22%;
-    --primary-foreground: 210 40% 98%;
-    --secondary: 210 40% 96.1%;
-    --secondary-foreground: 222.2 47.4% 11.2%;
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
-    --accent: 210 40% 96.1%;
-    --accent-foreground: 222.2 47.4% 11.2%;
+    --popover-foreground: 204 73% 16%;
+    --primary: 204 73% 16%;
+    --primary-foreground: 47 24% 96%;
+    --secondary: 47 24% 93%;
+    --secondary-foreground: 204 73% 16%;
+    --muted: 47 15% 88%;
+    --muted-foreground: 204 25% 42%;
+    --accent: 77 88% 56%;
+    --accent-foreground: 204 73% 16%;
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 210 40% 98%;
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --ring: 193 60% 22%;
+    --border: 47 16% 86%;
+    --input: 47 16% 86%;
+    --ring: 204 73% 16%;
     --radius: 0.5rem;
   }
 
   .dark {
-    --background: 222.2 84% 4.9%;
-    --foreground: 210 40% 98%;
-    --card: 222.2 84% 4.9%;
-    --card-foreground: 210 40% 98%;
-    --popover: 222.2 84% 4.9%;
-    --popover-foreground: 210 40% 98%;
-    --primary: 193 60% 22%;
-    --primary-foreground: 210 40% 98%;
-    --secondary: 217.2 32.6% 17.5%;
-    --secondary-foreground: 210 40% 98%;
-    --muted: 217.2 32.6% 17.5%;
-    --muted-foreground: 215 20.2% 65.1%;
-    --accent: 217.2 32.6% 17.5%;
-    --accent-foreground: 210 40% 98%;
+    --background: 204 73% 10%;
+    --foreground: 47 24% 96%;
+    --card: 204 73% 13%;
+    --card-foreground: 47 24% 96%;
+    --popover: 204 73% 13%;
+    --popover-foreground: 47 24% 96%;
+    --primary: 77 88% 56%;
+    --primary-foreground: 204 73% 12%;
+    --secondary: 204 50% 20%;
+    --secondary-foreground: 47 24% 96%;
+    --muted: 204 40% 22%;
+    --muted-foreground: 204 20% 65%;
+    --accent: 77 88% 56%;
+    --accent-foreground: 204 73% 12%;
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 210 40% 98%;
-    --border: 217.2 32.6% 17.5%;
-    --input: 217.2 32.6% 17.5%;
-    --ring: 193 60% 22%;
+    --border: 204 50% 20%;
+    --input: 204 50% 20%;
+    --ring: 77 88% 56%;
   }
 }
 
@@ -56,27 +60,27 @@
 
   body {
     @apply text-foreground;
-    background: linear-gradient(180deg, #124A59 0%, #08262C 100%);
-    background-attachment: fixed;
+    background-color: #F8F7F4;
     min-height: 100vh;
   }
 }
 
 @layer utilities {
 
-  /* 1. GLOBAL GRADIENT BACKGROUND */
+  /* 1. BRAND COLOR SURFACES */
   .gradient-bg {
-    background: linear-gradient(180deg, #124A59 0%, #08262C 100%);
+    background: #0B3048;
   }
 
   .gradient-primary {
-    background: linear-gradient(135deg, #124A59 0%, #08262C 100%);
+    background: linear-gradient(135deg, #0B3048 0%, #061A27 100%);
   }
 
   /* 2. PRIMARY CONTENT CONTAINER */
   .content-container {
-    background: rgba(255, 255, 255, 0.96);
-    border-radius: 16px;
+    background: #FFFFFF;
+    border-radius: 12px;
+    border: 1px solid #E6E2D6;
     padding: 24px;
     max-width: 1200px;
     margin: 0 auto;
@@ -91,8 +95,8 @@
   /* 3. CARD SYSTEM */
   .card-modern {
     background: #FFFFFF;
-    border-radius: 12px;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+    border-radius: 10px;
+    border: 1px solid #E6E2D6;
     padding: 16px;
   }
 
@@ -103,58 +107,84 @@
   }
 
   .card-hover {
-    @apply transition-all duration-300 hover:shadow-2xl hover:-translate-y-1;
+    @apply transition-all duration-200 hover:shadow-md hover:border-slate-300 hover:-translate-y-0.5;
   }
 
   /* 4. TYPOGRAPHY SYSTEM */
   .text-primary-dark {
-    color: #0F172A;
+    color: #0B3048;
   }
 
   .text-secondary-dark {
-    color: #475569;
+    color: #4A463B;
   }
 
   .text-muted-dark {
-    color: #94A3B8;
+    color: #8C877A;
   }
 
   .text-on-gradient {
-    color: #FFFFFF;
+    color: #F2F0E9;
   }
 
   .text-on-gradient-muted {
-    color: rgba(255, 255, 255, 0.7);
+    color: rgba(242, 240, 233, 0.75);
   }
 
-  /* 5. BUTTON SYSTEM */
+  /* 5. BRAND BUTTON SYSTEM */
+  .btn-lime {
+    background: #B9F12F;
+    color: #0B3048;
+    border-radius: 8px;
+    font-weight: 600;
+    padding: 10px 22px;
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .btn-lime:hover {
+    background: #CCFF33;
+    box-shadow: 0 4px 14px rgba(185, 241, 47, 0.4);
+    transform: translateY(-1px);
+  }
+
   .btn-primary {
-    background: linear-gradient(135deg, #124A59, #08262C);
-    color: #FFFFFF;
-    border-radius: 10px;
-    border: 1px solid rgba(255, 255, 255, 0.15);
+    background: #0B3048;
+    color: #F2F0E9;
+    border-radius: 8px;
+    border: 1px solid rgba(242, 240, 233, 0.15);
     font-weight: 500;
-    padding: 12px 24px;
-    transition: all 0.3s ease;
+    padding: 10px 20px;
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   }
 
   .btn-primary:hover {
-    box-shadow: 0 8px 20px rgba(18, 74, 89, 0.4);
-    transform: translateY(-2px);
+    background: #061A27;
+    transform: translateY(-1px);
   }
 
   .btn-secondary {
-    background: rgba(255, 255, 255, 0.12);
-    color: #FFFFFF;
-    backdrop-filter: blur(6px);
-    border-radius: 10px;
+    background: #F2F0E9;
+    color: #0B3048;
+    border-radius: 8px;
+    border: 1px solid #E6E2D6;
     font-weight: 500;
-    padding: 12px 24px;
-    transition: all 0.3s ease;
+    padding: 10px 20px;
+    transition: background-color 0.15s ease;
   }
 
   .btn-secondary:hover {
-    background: rgba(255, 255, 255, 0.2);
+    background: #E6E2D6;
+  }
+
+  /* 6. NEON ACCENT BADGE */
+  .badge-lime {
+    background: rgba(185, 241, 47, 0.15);
+    color: #0B3048;
+    border: 1px solid rgba(185, 241, 47, 0.4);
+    border-radius: 6px;
+    padding: 2px 8px;
+    font-size: 11px;
+    font-weight: 600;
   }
 
   /* 6. GLASSMORPHISM */
@@ -184,5 +214,160 @@
   /* Input field styling */
   .input-field {
     @apply w-full px-4 py-3 rounded-lg border border-gray-300 focus:border-primary-dark focus:ring-2 focus:ring-primary-dark/20 outline-none transition-all;
+  }
+
+  /* HOMEPAGE CINEMATIC STAGE 01 ARTWORK */
+  .home-hero {
+    position: relative;
+    background-color: #061D29;
+    overflow: hidden;
+  }
+
+  @media (min-width: 1024px) {
+    .home-hero {
+      background-color: #061D29;
+      background-image: url('/assets/homepage/hero-background.webp');
+      background-size: cover;
+      background-position: center top;
+      background-repeat: no-repeat;
+    }
+  }
+
+  /* Layer 2: On mobile & tablet, render standalone mountain landscape across bottom */
+  .hero-landscape-layer {
+    position: absolute;
+    inset-x: 0;
+    bottom: 0;
+    width: 100%;
+    height: 240px;
+    background-image: url('/assets/homepage/hero-landscape.webp');
+    background-size: cover;
+    background-position: center bottom;
+    background-repeat: no-repeat;
+    pointer-events: none;
+    z-index: 1;
+    mask-image: linear-gradient(to top, black 50%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to top, black 50%, transparent 100%);
+  }
+
+  @media (min-width: 1024px) {
+    .hero-landscape-layer {
+      display: none;
+      /* Ready-to-use integrated hero background already contains continuous landscape */
+    }
+  }
+
+  /* Layer 4: Subtle bottom gradient to dissolve mountain base into Section 01 */
+  .hero-bottom-blend {
+    position: absolute;
+    inset-x: 0;
+    bottom: 0;
+    height: 40px;
+    background: linear-gradient(to top, #061D29 0%, transparent 100%);
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  /* Illuminated Glass Search Bar */
+  .glass-search-bar {
+    background: rgba(8, 39, 51, 0.78);
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+    border: 1px solid rgba(185, 241, 47, 0.45);
+    box-shadow: 0 12px 40px -5px rgba(0, 0, 0, 0.6), inset 0 1px 1px rgba(255, 255, 255, 0.2), 0 0 25px rgba(185, 241, 47, 0.15);
+  }
+
+  .home-cta {
+    position: relative;
+    background-color: #061D29;
+    background-image:
+      linear-gradient(to bottom, rgba(6, 29, 41, 0.5) 0%, rgba(6, 29, 41, 0.2) 50%, rgba(6, 29, 41, 0.7) 100%),
+      url('/assets/homepage/cta-background.webp');
+    background-size: cover;
+    background-position: center bottom;
+    background-repeat: no-repeat;
+    overflow: hidden;
+  }
+}
+
+
+/* =========================================
+   FIND JOBS HERO BACKGROUND
+========================================= */
+
+.find-jobs-hero {
+  position: relative;
+  overflow: hidden;
+  background-color: #061D29;
+}
+
+/* Desktop */
+@media (min-width: 1024px) {
+  .find-jobs-hero {
+    background-image:
+      linear-gradient(to right,
+        #061D29 0%,
+        #061D29 30%,
+        rgba(6, 29, 41, 0.95) 38%,
+        rgba(6, 29, 41, 0.45) 50%,
+        transparent 65%),
+      url('/assets/Jobs/find-jobs-background.png');
+
+    background-size:
+      100% 100%,
+      auto 100%;
+
+    background-position:
+      center center,
+      right center;
+
+    background-repeat: no-repeat;
+  }
+}
+
+/* Mobile and Tablet */
+@media (max-width: 1023px) {
+  .find-jobs-hero {
+    background-image: linear-gradient(135deg,
+        #061D29 0%,
+        #0B3048 100%);
+  }
+}
+
+
+
+/* ==========================================
+   STAGE 03 — SERVICES PAGE HERO BACKGROUND
+========================================== */
+
+.services-hero {
+  position: relative;
+  width: 100%;
+  background-color: #061D29;
+  overflow: hidden;
+}
+
+/* Desktop */
+@media (min-width: 1024px) {
+  .services-hero {
+    background-image: url('/assets/Jobs/services-background.png');
+    background-size: cover;
+    background-position: right center;
+    background-repeat: no-repeat;
+
+    min-height: 600px;
+
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+}
+
+/* Tablet & Mobile */
+@media (max-width: 1023px) {
+  .services-hero {
+    background-image: none;
+    background-color: #061D29;
+    min-height: auto;
   }
 }

@@ -3,19 +3,27 @@ import { prisma } from '@/lib/prisma'
 import { requireRole, AuthenticatedRequest } from '@/lib/middleware'
 import { UserRole, ApprovalStatus } from '@prisma/client'
 
-// GET /api/admin/recruiters - List pending recruiters (Admin only)
+// GET /api/admin/recruiters - List recruiters (Admin only)
 async function getRecruitersHandler(request: AuthenticatedRequest) {
     try {
         const { searchParams } = new URL(request.url)
-        const status = searchParams.get('status') || 'PENDING'
+        const status = searchParams.get('status')
+
+        const whereClause: any = {
+            role: UserRole.RECRUITER,
+        }
+
+        if (status && status !== 'ALL' && ['PENDING', 'APPROVED', 'REJECTED'].includes(status)) {
+            whereClause.approvalStatus = status as ApprovalStatus
+        }
 
         const recruiters = await prisma.user.findMany({
-            where: {
-                role: UserRole.RECRUITER,
-                approvalStatus: status as ApprovalStatus,
-            },
+            where: whereClause,
             include: {
                 recruiterProfile: true,
+                _count: {
+                    select: { jobs: true },
+                },
             },
             orderBy: { createdAt: 'desc' },
         })

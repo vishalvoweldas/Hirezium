@@ -20,14 +20,45 @@ export function formatRelativeTime(date: Date | string): string {
 
 export function getStatusColor(status: string): string {
     const colors: Record<string, string> = {
-        NEW: 'bg-blue-100 text-blue-800 border-blue-200',
-        REVIEWED: 'bg-purple-100 text-purple-800 border-purple-200',
-        SHORTLISTED: 'bg-green-100 text-green-800 border-green-200',
-        REJECTED: 'bg-red-100 text-red-800 border-red-200',
-        PENDING: 'bg-yellow-100 text-yellow-800 border-yellow-200',
-        APPROVED: 'bg-green-100 text-green-800 border-green-200',
+        NEW: 'bg-[#B9F12F]/25 text-[#0B3048] border-[#B9F12F] font-semibold',
+        REVIEWED: 'bg-[#0B3048]/10 text-[#0B3048] border-[#0B3048]/20 font-medium',
+        SHORTLISTED: 'bg-[#0B3048] text-[#F2F0E9] border-[#0B3048] font-medium shadow-xs',
+        INTERVIEW: 'bg-amber-100 text-amber-900 border-amber-300 font-medium',
+        STAGE_1: 'bg-indigo-100 text-indigo-900 border-indigo-200 font-medium',
+        STAGE_2: 'bg-indigo-100 text-indigo-900 border-indigo-200 font-medium',
+        STAGE_3: 'bg-indigo-100 text-indigo-900 border-indigo-200 font-medium',
+        STAGE_4: 'bg-indigo-100 text-indigo-900 border-indigo-200 font-medium',
+        STAGE_5: 'bg-indigo-100 text-indigo-900 border-indigo-200 font-medium',
+        SELECTED: 'bg-emerald-100 text-emerald-900 border-emerald-300 font-semibold',
+        REJECTED: 'bg-rose-100 text-rose-800 border-rose-200 font-medium',
+        PENDING: 'bg-amber-50 text-amber-800 border-amber-200 font-medium',
+        APPROVED: 'bg-emerald-50 text-emerald-800 border-emerald-200 font-medium',
     }
     return colors[status] || 'bg-gray-100 text-gray-800 border-gray-200'
+}
+
+export function getStageLabel(status: string): string {
+    switch (status) {
+        case 'NEW':
+            return 'Applied'
+        case 'REVIEWED':
+            return 'Under Review'
+        case 'SHORTLISTED':
+            return 'Shortlisted'
+        case 'INTERVIEW':
+        case 'STAGE_1':
+        case 'STAGE_2':
+        case 'STAGE_3':
+        case 'STAGE_4':
+        case 'STAGE_5':
+            return 'Interview'
+        case 'SELECTED':
+            return 'Selected'
+        case 'REJECTED':
+            return 'Rejected'
+        default:
+            return status
+    }
 }
 
 export function calculateProfileCompletion(profile: any): number {
@@ -71,33 +102,18 @@ export function calculateProfileCompletion(profile: any): number {
 }
 
 /**
- * Converts a Cloudinary raw upload URL to an image upload URL for inline browser preview.
- * This is primarily used for the Excel export link generation.
+ * Converts any resume URL to the universal authenticated viewer route.
+ * This is primarily used for preview links and Excel export link generation.
  */
 export const getPreviewResumeUrl = (url: string | null | undefined): string | undefined => {
     if (!url) return undefined
-    const strUrl = String(url)
-
-    // For PDFs, we now upload as resource_type: 'image'
-    // but we still need to handle the conversion for existing 'raw' uploads in the database
-    if (strUrl.toLowerCase().includes('.pdf') && strUrl.includes('/raw/upload/')) {
-        return strUrl.split(/\/raw\/upload\//i).join('/image/upload/')
-    }
-    return strUrl
+    return `/api/resume/view?url=${encodeURIComponent(url)}`
 }
 
 /**
- * Generates a stable preview URL for resumes.
+ * Generates a stable universal preview URL for resumes.
  */
 export function getResumePreviewUrl(url: string | null | undefined): string | null {
     if (!url) return null
-
-    // If it's a PDF, Cloudinary serves it as an image for preview
-    // We ensure the URL uses the /image/upload/ path
-    if (url.toLowerCase().includes('.pdf')) {
-        return url.replace('/raw/upload/', '/image/upload/')
-    }
-
-    // For DOC/DOCX, continue using Google Docs Viewer
-    return `https://docs.google.com/gview?url=${encodeURIComponent(url)}&embedded=true`
+    return `/api/resume/view?url=${encodeURIComponent(url)}`
 }

@@ -76,7 +76,7 @@ export default function ManageJobsPage() {
                 ) : jobs.length === 0 ? (
                     <Card>
                         <CardContent className="py-12 text-center">
-                            <p className="text-gray-500 mb-4">You haven't posted any jobs yet</p>
+                            <p className="text-gray-500 mb-4">You haven&apos;t posted any jobs yet</p>
                             <Link href="/dashboard/recruiter/jobs/new">
                                 <Button>Post Your First Job</Button>
                             </Link>

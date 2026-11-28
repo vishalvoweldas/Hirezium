@@ -14,7 +14,13 @@ export const loginSchema = z.object({
     password: z.string().min(1, 'Password is required'),
 })
 
+export const inviteRecruiterSchema = z.object({
+    email: z.string().email('Invalid email address'),
+    companyName: z.string().optional(),
+})
+
 export const recruiterRegisterSchema = z.object({
+    token: z.string().min(1, 'Invitation token is required'),
     email: z.string().email('Invalid email address'),
     password: z.string().min(6, 'Password must be at least 6 characters'),
     companyName: z.string().min(2, 'Company name is required'),
@@ -37,13 +43,14 @@ export const jobSchema = z.object({
     companyLogo: z.string().url().optional().or(z.literal('')),
     stages: z.number().int().min(1).max(10).default(1),
     deadline: z.string().optional(),
+    isActive: z.boolean().optional(),
 })
 
 export const applicationSchema = z.object({
-    jobId: z.string().cuid('Invalid job ID'),
+    jobId: z.string().min(1, 'Job ID is required'),
     coverLetter: z.string().optional(),
-    resumeUrl: z.string().url('Invalid resume URL').optional(),
-    resumePublicId: z.string().optional(),
+    resumeUrl: z.string().url('Invalid resume URL').optional().or(z.literal('')),
+    resumePublicId: z.string().optional().or(z.literal('')),
 })
 
 export const profileUpdateSchema = z.object({

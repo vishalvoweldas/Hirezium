@@ -8,6 +8,45 @@ cloudinary.config({
 })
 
 /**
+ * Safely extracts publicId and extension from any Cloudinary URL or existing publicId.
+ * Supports raw, authenticated, upload, and nested paths.
+ */
+export function extractCloudinaryPublicId(urlOrId: string | null | undefined): { publicId: string; extension: string } | null {
+  if (!urlOrId) return null
+  let clean = decodeURIComponent(String(urlOrId)).trim()
+
+  // Remove any query parameters
+  clean = clean.split('?')[0]
+
+  // Look for hirezium/ or hireflow/ root folder in path
+  const hirezMatch = clean.match(/(?:hirezium|hireflow)\/resumes\/[^\s\?&#]+/i)
+  if (hirezMatch) {
+    const publicId = hirezMatch[0]
+    const extension = publicId.split('.').pop()?.toLowerCase() || 'pdf'
+    return { publicId, extension }
+  }
+
+  // Look for folder after /v\d+/
+  const vMatch = clean.match(/\/v\d+\/([^\s\?&#]+)/)
+  if (vMatch) {
+    const publicId = vMatch[1]
+    const extension = publicId.split('.').pop()?.toLowerCase() || 'pdf'
+    return { publicId, extension }
+  }
+
+  // Fallback: strip leading https://res.cloudinary.com/... if present
+  if (clean.includes('res.cloudinary.com')) {
+    const parts = clean.split('/')
+    const lastParts = parts.slice(-3).join('/') // e.g. hirezium/resumes/filename.pdf
+    const extension = lastParts.split('.').pop()?.toLowerCase() || 'pdf'
+    return { publicId: lastParts, extension }
+  }
+
+  const extension = clean.split('.').pop()?.toLowerCase() || 'pdf'
+  return { publicId: clean, extension }
+}
+
+/**
  * Uploads a resume (PDF/DOC/DOCX) to Cloudinary authenticated raw folder.
  */
 export async function uploadToCloudinary(
@@ -50,25 +89,60 @@ export async function uploadToCloudinary(
 
 /**
  * Generates a temporary signed URL for a Cloudinary authenticated raw resource.
- * TypeScript-safe: uses the file extension from publicId.
+ * TypeScript-safe: accepts either publicId or full Cloudinary URL.
  */
-export function generateSignedUrl(publicId: string): string {
-  // Extract file extension from publicId for the format argument
-  const extension = publicId.split('.').pop() || 'pdf'
+export function generateSignedUrl(
+  publicIdOrUrl: string,
+  expiresInSeconds: number = 7200
+): string {
+  const extracted = extractCloudinaryPublicId(publicIdOrUrl)
+  const publicId = extracted ? extracted.publicId : publicIdOrUrl
+  const extension = extracted ? extracted.extension : (publicId.split('.').pop() || 'pdf')
 
-  return cloudinary.utils.private_download_url(publicId, extension, {
+  // In Cloudinary, raw assets retain their extension in public_id.
+  // Passing the format parameter to private_download_url causes Cloudinary to duplicate the extension (.pdf.pdf).
+  // Thus, if publicId already includes the extension, pass empty string as the format.
+  const format = publicId.toLowerCase().endsWith(`.${extension.toLowerCase()}`) ? '' : extension
+
+  return cloudinary.utils.private_download_url(publicId, format, {
     resource_type: 'raw',       // Must match upload
     type: 'authenticated',      // Must match upload
-    expires_at: Math.floor(Date.now() / 1000) + 300, // 5 min expiration
+    expires_at: Math.floor(Date.now() / 1000) + expiresInSeconds, // Default 2 hours
     attachment: false,          // Inline preview in iframe
   })
+}
+
+/**
+ * Generates a signed CDN delivery URL for a Cloudinary authenticated raw resource.
+ */
+export function generateSignedCdnUrl(publicIdOrUrl: string): string {
+  const extracted = extractCloudinaryPublicId(publicIdOrUrl)
+  const publicId = extracted ? extracted.publicId : publicIdOrUrl
+
+  return cloudinary.url(publicId, {
+    resource_type: 'raw',
+    type: 'authenticated',
+    sign_url: true,
+    secure: true,
+  })
+}
+
+/**
+ * Returns a reliable universal resume viewing URL on the local Next.js domain.
+ */
+export function getResumeViewUrl(urlOrId: string | null | undefined, download: boolean = false): string | null {
+  if (!urlOrId) return null
+  return `/api/resume/view?url=${encodeURIComponent(urlOrId)}${download ? '&download=true' : ''}`
 }
 
 /**
  * Deletes a file from Cloudinary using its publicId.
  */
 export async function deleteFromCloudinary(publicId: string): Promise<void> {
-  await cloudinary.uploader.destroy(publicId, {
+  const extracted = extractCloudinaryPublicId(publicId)
+  const targetId = extracted ? extracted.publicId : publicId
+
+  await cloudinary.uploader.destroy(targetId, {
     resource_type: 'raw',
     type: 'authenticated',
   })

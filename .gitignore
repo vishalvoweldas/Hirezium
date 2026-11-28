@@ -35,3 +35,15 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# scratch & temporary dev artifacts
+scratch_*.png
+latest_prompt.txt
+unslop/
+audit_*.json
+scripts/capture_*.js
+scripts/crop_assets.py
+scripts/update_*.js
+scripts/update_page.py
+scripts/analyze_prod_audit.ts
+scripts/parse_audit.ts

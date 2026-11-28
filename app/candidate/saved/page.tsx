@@ -56,7 +56,7 @@ export default function SavedJobsPage() {
                         <Card className="card-modern">
                             <CardContent className="py-12 text-center">
                                 <Bookmark className="w-16 h-16 mx-auto mb-4 text-gray-400" />
-                                <p className="text-secondary-dark mb-4">You haven't saved any jobs yet</p>
+                                <p className="text-secondary-dark mb-4">You haven&apos;t saved any jobs yet</p>
                                 <Link href="/candidate/jobs">
                                     <Button className="btn-primary">Browse Jobs</Button>
                                 </Link>

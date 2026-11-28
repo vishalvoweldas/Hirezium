@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Upload, FileSpreadsheet, AlertCircle, CheckCircle2, Download } from 'lucide-react'
+import { Upload, FileSpreadsheet, AlertCircle, CheckCircle2, Download, Loader2 } from 'lucide-react'
 
 export default function PlacementDataUpload() {
     const [file, setFile] = useState<File | null>(null)
@@ -23,7 +23,7 @@ export default function PlacementDataUpload() {
 
     const handleUpload = async () => {
         if (!file) {
-            setMessage({ type: 'error', text: 'Please select a file first' })
+            setMessage({ type: 'error', text: 'Please select an Excel or CSV file first.' })
             return
         }
 
@@ -49,10 +49,9 @@ export default function PlacementDataUpload() {
             if (response.ok) {
                 setMessage({
                     type: 'success',
-                    text: `Successfully uploaded ${data.stats.totalRecords} records for ${data.stats.years.length} years and ${data.stats.companies} companies!`
+                    text: `Successfully uploaded ${data.stats.totalRecords} records across ${data.stats.years.length} years and ${data.stats.companies} companies! The home page placement analytics have been updated.`
                 })
                 setFile(null)
-                // Reset file input
                 const fileInput = document.getElementById('file-upload') as HTMLInputElement
                 if (fileInput) fileInput.value = ''
             } else {
@@ -66,7 +65,6 @@ export default function PlacementDataUpload() {
     }
 
     const downloadTemplate = () => {
-        // Create sample Excel template
         const csvContent = `Year,Company Name,Placed Count
 2023,Google,85
 2023,Microsoft,72
@@ -85,60 +83,70 @@ export default function PlacementDataUpload() {
     }
 
     return (
-        <Card className="card-modern">
-            <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                    <FileSpreadsheet className="w-5 h-5 text-blue-600" />
+        <Card className="bg-white border-[#E6E2D6] shadow-xs rounded-xl overflow-hidden">
+            <CardHeader className="bg-[#FAF9F6] border-b border-[#E6E2D6] p-6">
+                <CardTitle className="text-xl font-heading font-bold text-[#0B3048] flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-lg bg-[#0B3048] text-[#B9F12F] flex items-center justify-center">
+                        <FileSpreadsheet className="w-4 h-4" />
+                    </div>
                     Upload Placement Data
                 </CardTitle>
+                <p className="text-xs text-[#8C877A] mt-1">
+                    Upload official placement figures to display verified company placement charts on the home page showcase.
+                </p>
             </CardHeader>
-            <CardContent className="space-y-6">
+            <CardContent className="space-y-6 p-6">
                 {/* Instructions */}
-                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                    <h4 className="font-semibold text-blue-900 mb-2">File Format Requirements:</h4>
-                    <ul className="text-sm text-blue-800 space-y-1 list-disc list-inside">
-                        <li>Excel file (.xlsx or .xls)</li>
-                        <li>Required columns: <strong>Year</strong>, <strong>Company Name</strong>, <strong>Placed Count</strong></li>
+                <div className="bg-[#FAF9F6] border border-[#E6E2D6] rounded-xl p-5">
+                    <h4 className="font-semibold text-xs text-[#0B3048] uppercase tracking-wider mb-2">
+                        File Format Requirements:
+                    </h4>
+                    <ul className="text-xs text-[#4A463B] space-y-1.5 list-disc list-inside">
+                        <li>Excel file (<code className="text-[#0B3048] font-mono font-semibold">.xlsx</code> or <code className="text-[#0B3048] font-mono font-semibold">.xls</code>) or CSV</li>
+                        <li>Required column headers: <strong>Year</strong>, <strong>Company Name</strong>, <strong>Placed Count</strong></li>
                         <li>One row per company per year</li>
                     </ul>
                     <Button
                         variant="link"
                         onClick={downloadTemplate}
-                        className="mt-2 p-0 h-auto text-blue-600 hover:text-blue-700"
+                        className="mt-3 p-0 h-auto text-xs font-semibold text-[#0B3048] hover:text-[#061A27] flex items-center gap-1.5"
                     >
-                        <Download className="w-4 h-4 mr-1" />
-                        Download Template (CSV)
+                        <Download className="w-3.5 h-3.5 text-[#0B3048]" />
+                        Download Sample Template (.csv)
                     </Button>
                 </div>
 
                 {/* File Upload */}
                 <div className="space-y-2">
-                    <Label htmlFor="file-upload">Select Excel File</Label>
+                    <Label htmlFor="file-upload" className="text-xs font-semibold text-[#0B3048]">
+                        Select Spreadsheet File
+                    </Label>
                     <Input
                         id="file-upload"
                         type="file"
-                        accept=".xlsx,.xls"
+                        accept=".xlsx,.xls,.csv"
                         onChange={handleFileChange}
                         disabled={uploading}
+                        className="border-[#E6E2D6] text-xs file:bg-[#0B3048] file:text-white file:border-0 file:rounded-md file:text-xs file:font-medium file:mr-3 cursor-pointer"
                     />
                     {file && (
-                        <p className="text-sm text-gray-600">
-                            Selected: <strong>{file.name}</strong> ({(file.size / 1024).toFixed(2)} KB)
+                        <p className="text-xs text-[#4A463B]">
+                            Selected: <strong className="text-[#0B3048]">{file.name}</strong> ({(file.size / 1024).toFixed(1)} KB)
                         </p>
                     )}
                 </div>
 
                 {/* Clear Existing Option */}
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2.5 pt-1">
                     <input
                         type="checkbox"
                         id="clear-existing"
                         checked={clearExisting}
                         onChange={(e) => setClearExisting(e.target.checked)}
-                        className="w-4 h-4 text-blue-600 rounded"
+                        className="w-4 h-4 text-[#0B3048] rounded border-[#E6E2D6] focus:ring-[#0B3048]"
                     />
-                    <Label htmlFor="clear-existing" className="cursor-pointer">
-                        Clear existing data before upload
+                    <Label htmlFor="clear-existing" className="cursor-pointer text-xs text-[#4A463B]">
+                        Replace all existing placement data with this upload
                     </Label>
                 </div>
 
@@ -146,16 +154,16 @@ export default function PlacementDataUpload() {
                 <Button
                     onClick={handleUpload}
                     disabled={!file || uploading}
-                    className="w-full gradient-primary text-white"
+                    className="w-full bg-[#0B3048] hover:bg-[#061A27] text-[#F2F0E9] font-bold text-sm h-11 shadow-xs transition-all hover:-translate-y-0.5"
                 >
                     {uploading ? (
                         <>
-                            <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                            Uploading...
+                            <Loader2 className="w-4 h-4 mr-2 animate-spin text-[#B9F12F]" />
+                            Processing &amp; Uploading Data...
                         </>
                     ) : (
                         <>
-                            <Upload className="w-4 h-4 mr-2" />
+                            <Upload className="w-4 h-4 mr-2 text-[#B9F12F]" />
                             Upload Placement Data
                         </>
                     )}
@@ -163,17 +171,16 @@ export default function PlacementDataUpload() {
 
                 {/* Message */}
                 {message && (
-                    <div className={`flex items-start gap-2 p-4 rounded-lg ${message.type === 'success'
-                            ? 'bg-green-50 border border-green-200'
-                            : 'bg-red-50 border border-red-200'
+                    <div className={`flex items-start gap-3 p-4 rounded-xl border ${message.type === 'success'
+                            ? 'bg-[#B9F12F]/15 border-[#B9F12F]/40 text-[#0B3048]'
+                            : 'bg-rose-50 border-rose-200 text-rose-800'
                         }`}>
                         {message.type === 'success' ? (
-                            <CheckCircle2 className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
+                            <CheckCircle2 className="w-5 h-5 text-[#0B3048] flex-shrink-0 mt-0.5" />
                         ) : (
-                            <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" />
+                            <AlertCircle className="w-5 h-5 text-rose-600 flex-shrink-0 mt-0.5" />
                         )}
-                        <p className={`text-sm ${message.type === 'success' ? 'text-green-800' : 'text-red-800'
-                            }`}>
+                        <p className="text-xs font-medium leading-relaxed">
                             {message.text}
                         </p>
                     </div>

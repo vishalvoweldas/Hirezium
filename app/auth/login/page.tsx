@@ -6,8 +6,8 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Eye, EyeOff } from 'lucide-react'
+import { Eye, EyeOff, Mail, Lock, ArrowRight, Loader2, ArrowUpRight } from 'lucide-react'
+import { BrandLogo } from '@/components/BrandLogo'
 
 function LoginForm() {
     const router = useRouter()
@@ -59,116 +59,230 @@ function LoginForm() {
                 router.push('/candidate/home')
             }
         } catch (err: any) {
-            setError(err.message)
+            setError(err.message || 'Invalid credentials. Please try again.')
         } finally {
             setLoading(false)
         }
     }
 
     return (
-        <div className="min-h-screen gradient-primary flex items-center justify-center p-4">
-            <Card className="w-full max-w-md">
-                <CardHeader className="space-y-1">
-                    <div className="flex justify-center mb-4">
-                        <Link href="/" className="flex items-center gap-0">
-                            <img src="/icon-transparent.png" alt="Hirezium Logo" className="w-12 h-12 md:w-16 md:h-16 object-contain" />
-                            <span className="text-3xl font-heading font-bold bg-gradient-to-r from-[#124A59] to-[#08262C] bg-clip-text text-transparent">
-                                Hirezium
-                            </span>
-                        </Link>
-                    </div>
-                    <CardTitle className="text-2xl text-center">Welcome Back</CardTitle>
-                    <CardDescription className="text-center">
-                        Enter your credentials to access your account
-                    </CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <form onSubmit={handleSubmit} className="space-y-4">
-                        {error && (
-                            <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-lg text-sm">
-                                {error}
-                            </div>
-                        )}
+        <div
+            className="min-h-screen text-white flex flex-col
+    justify-between relative overflow-hidden font-sans"
+            style={{
+                backgroundColor: "#061D29",
+                backgroundImage: "url('/assets/login/Login-background.png')",
+                backgroundSize: "cover",
+                backgroundPosition: "center center",
+                backgroundRepeat: "no-repeat",
+            }}
+        >
 
-                        <div className="space-y-2">
-                            <Label htmlFor="email">Email</Label>
-                            <Input
-                                id="email"
-                                type="email"
-                                placeholder="you@example.com"
-                                value={formData.email}
-                                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                                required
-                            />
-                        </div>
+            {/* Simplified Top Navigation */}
+            <header className="relative z-20 py-4 px-6 md:px-12 flex items-center justify-between border-b border-[#2A8C99]/40">
+                <BrandLogo />
 
-                        <div className="space-y-2">
-                            <div className="flex items-center justify-between">
-                                <Label htmlFor="password">Password</Label>
-                                <Link
-                                    href="/auth/forgot-password"
-                                    className="text-xs text-primary-dark font-medium hover:underline"
-                                >
-                                    Forgot Password?
-                                </Link>
-                            </div>
-                            <div className="relative">
-                                <Input
-                                    id="password"
-                                    type={showPassword ? 'text' : 'password'}
-                                    placeholder="••••••••"
-                                    value={formData.password}
-                                    onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                                    className="pr-10"
-                                    required
-                                />
-                                <button
-                                    type="button"
-                                    onClick={() => setShowPassword(!showPassword)}
-                                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
-                                >
-                                    {showPassword ? (
-                                        <EyeOff className="w-4 h-4" />
-                                    ) : (
-                                        <Eye className="w-4 h-4" />
-                                    )}
-                                </button>
-                            </div>
-                        </div>
+                <div className="hidden md:flex items-center gap-6 text-xs text-[#A9BEC7]">
+                    <Link href="/jobs" className="hover:text-white transition-colors">Find Jobs</Link>
+                    <Link href="/services" className="hover:text-white transition-colors">Services</Link>
+                    <Link href="/about-us" className="hover:text-white transition-colors">About Us</Link>
+                    <Link href="/contact-us" className="hover:text-white transition-colors">Contact</Link>
+                </div>
 
-                        <Button type="submit" className="w-full" disabled={loading}>
-                            {loading ? 'Logging in...' : 'Login'}
+                <div className="flex items-center gap-3">
+                    <Link href="/auth/login">
+                        <Button size="sm" className="h-8 px-4 text-xs font-bold rounded-full bg-white/10 text-white hover:bg-white/20 border border-white/20">
+                            Login
                         </Button>
+                    </Link>
+                    <Link href="/auth/signup">
+                        <Button size="sm" className="h-8 px-4 text-xs font-bold rounded-full bg-[#B9F12F] text-[#0B3048] hover:bg-[#CCFF33]">
+                            Sign Up
+                        </Button>
+                    </Link>
+                </div>
+            </header>
 
-                        <div className="text-center text-sm text-gray-600">
-                            Don't have an account?{' '}
-                            <Link
-                                href={redirectTo ? `/auth/signup?redirect=${encodeURIComponent(redirectTo)}` : "/auth/signup"}
-                                className="text-primary-dark font-semibold hover:underline"
-                            >
-                                Sign up
-                            </Link>
+            {/* Centered Split-Screen Auth Container */}
+            <main className="flex-1 flex items-center justify-center p-4 sm:p-6 md:p-10 relative z-10">
+                <div className="w-full max-w-[1100px]
+    grid grid-cols-1 lg:grid-cols-12
+    rounded-[32px] overflow-hidden
+    border border-white/20
+    shadow-[0_25px_80px_rgba(0,0,0,0.35)]
+    backdrop-blur-lg
+    bg-[#082733]/40">
+                    {/* Left Illustration Panel (~50%) */}
+                    <div
+                        className="lg:col-span-6
+    relative overflow-hidden
+    p-8 sm:p-12
+    flex flex-col justify-start
+    border-b lg:border-b-0 lg:border-r
+    border-white/15
+    min-h-[480px] sm:min-h-[580px]
+    lg:min-h-[660px]"
+                        style={{
+                            backgroundColor: "#061D29",
+                            backgroundImage:
+                                "url('/assets/login/Login-hero.png')",
+                            backgroundSize: "cover",
+                            backgroundPosition: "center bottom",
+                            backgroundRepeat: "no-repeat",
+                        }}
+                    >
+
+                        {/* Heading & Description */}
+                        <div className="relative z-10 space-y-4">
+
+                            {/* Brand Eyebrow */}
+                            <div className="flex items-center gap-3">
+                                <span className="text-[15px] font-mono
+                font-bold tracking-widest
+                text-[#A9BEC7] uppercase ml-2">
+                                    HIREZIUM
+                                </span>
+
+                                <span className="w-16 h-[2px]
+                rounded-full bg-[#B9F12F]" />
+                            </div>
+
+                            {/* Main Heading */}
+                            <h2 className="text-3xl sm:text-4xl lg:text-5xl
+            font-heading font-extrabold
+            text-white leading-tight">
+
+                                Your Job <br />
+
+                                <span className="text-[#B9F12F]">
+                                    Search Partner
+                                </span>
+
+                            </h2>
+
+                            {/* Description */}
+                            <p className="text-xs sm:text-sm
+            text-[#A9BEC7] leading-relaxed max-w-sm">
+
+                                Discover opportunities, connect with top
+                                employers, and take the next step in your
+                                career.
+
+                            </p>
+
                         </div>
 
-                        <div className="text-center text-sm text-gray-600">
-                            Are you a recruiter?{' '}
-                            <Link
-                                href={redirectTo ? `/auth/recruiter-register?redirect=${encodeURIComponent(redirectTo)}` : "/auth/recruiter-register"}
-                                className="text-primary-dark font-semibold hover:underline"
-                            >
-                                Register here
-                            </Link>
+                    </div>
+
+                    {/* Right Form Panel (~50%) - Soft Pearl Background */}
+                    <div className="lg:col-span-6 bg-[#FAF9F6] p-8 sm:p-12 text-[#0B2536] flex flex-col justify-center">
+                        <div className="max-w-md w-full mx-auto space-y-6">
+                            {/* Logo & Heading */}
+                            <div className="space-y-2">
+                                <div className="flex items-center gap-0 mb-2 -translate-x-3">
+                                    <img src="/icon-transparent.png" alt="Hirezium" className="w-16 h-16 object-contain" />
+                                    <span className="text-3xl font-heading font-bold text-[#0B3048]">Hirezium</span>
+                                </div>
+                                <h3 className="text-2xl sm:text-3xl font-heading font-extrabold text-[#0B2536]">
+                                    Welcome Back
+                                </h3>
+                                <p className="text-xs text-[#536775]">
+                                    Enter your credentials to access your account
+                                </p>
+                            </div>
+
+                            {/* Error Alert */}
+                            {error && (
+                                <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium">
+                                    {error}
+                                </div>
+                            )}
+
+                            {/* Form */}
+                            <form onSubmit={handleSubmit} className="space-y-4">
+                                <div className="space-y-1.5">
+                                    <Label className="text-xs font-semibold text-[#0B2536]">Email</Label>
+                                    <div className="relative">
+                                        <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#A9BEC7]" />
+                                        <Input
+                                            type="email"
+                                            placeholder="you@example.com"
+                                            value={formData.email}
+                                            onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                                            className="pl-10 text-xs border-[#E6E2D6] bg-white h-11 rounded-xl text-[#0B2536]"
+                                            required
+                                        />
+                                    </div>
+                                </div>
+
+                                <div className="space-y-1.5">
+                                    <div className="flex items-center justify-between">
+                                        <Label className="text-xs font-semibold text-[#0B2536]">Password</Label>
+                                        <Link href="/auth/forgot-password" className="text-xs font-bold text-[#0B3048] hover:underline">
+                                            Forgot Password?
+                                        </Link>
+                                    </div>
+                                    <div className="relative">
+                                        <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#A9BEC7]" />
+                                        <Input
+                                            type={showPassword ? 'text' : 'password'}
+                                            placeholder="••••••••"
+                                            value={formData.password}
+                                            onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                                            className="pl-10 pr-10 text-xs border-[#E6E2D6] bg-white h-11 rounded-xl text-[#0B2536]"
+                                            required
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowPassword(!showPassword)}
+                                            className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                                        >
+                                            {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <Button
+                                    type="submit"
+                                    disabled={loading}
+                                    className="w-full bg-[#B9F12F] hover:bg-[#CCFF33] text-[#0B3048] font-bold h-12 text-sm rounded-xl shadow-md transition-all hover:-translate-y-0.5 flex items-center justify-center gap-2 mt-2"
+                                >
+                                    {loading ? (
+                                        <>
+                                            <Loader2 className="w-4 h-4 animate-spin text-[#0B3048]" />
+                                            <span>Logging in...</span>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <span>Login</span>
+                                            <ArrowRight className="w-4 h-4" />
+                                        </>
+                                    )}
+                                </Button>
+                            </form>
+
+                            {/* Sign Up Footer */}
+                            <p className="text-center text-xs text-[#536775] pt-2">
+                                Don&apos;t have an account?{' '}
+                                <Link href="/auth/signup" className="font-bold text-[#0B3048] hover:underline">
+                                    Sign up
+                                </Link>
+                            </p>
                         </div>
-                    </form>
-                </CardContent>
-            </Card>
+                    </div>
+                </div>
+            </main>
+
+            <div className="py-4 text-center text-xs text-[#A9BEC7]/60">
+                © {new Date().getFullYear()} Hirezium. All rights reserved.
+            </div>
         </div>
     )
 }
 
 export default function LoginPage() {
     return (
-        <Suspense fallback={<div className="min-h-screen gradient-primary flex items-center justify-center p-4 text-white">Loading...</div>}>
+        <Suspense fallback={<div className="min-h-screen bg-[#061D29] flex items-center justify-center text-white">Loading...</div>}>
             <LoginForm />
         </Suspense>
     )

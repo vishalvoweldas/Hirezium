@@ -116,3 +116,117 @@ export async function sendPasswordResetEmail(to: string, resetLink: string) {
         html,
     })
 }
+
+export async function sendRecruiterInvitationEmail(to: string, invitationLink: string, companyName?: string) {
+    const html = `
+        <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; background-color: #ffffff;">
+            <div style="background: linear-gradient(135deg, #124A59 0%, #08262C 100%); padding: 32px 24px; text-align: center;">
+                <h1 style="color: #ffffff; margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.5px;">Hirezium</h1>
+                <p style="color: #cbd5e1; margin: 8px 0 0 0; font-size: 14px;">Recruiter Platform Invitation</p>
+            </div>
+            <div style="padding: 32px 24px;">
+                <h2 style="color: #124A59; margin-top: 0; font-size: 20px;">You've Been Invited to Join Hirezium!</h2>
+                <p style="color: #475569; font-size: 15px; line-height: 1.6;">Hello,</p>
+                <p style="color: #475569; font-size: 15px; line-height: 1.6;">
+                    The Hirezium administrator has invited you${companyName ? ` (representing <strong>${companyName}</strong>)` : ''} to join Hirezium as an approved recruiter.
+                </p>
+                <p style="color: #475569; font-size: 15px; line-height: 1.6;">
+                    With your recruiter account, you can post jobs, manage applicants through hiring stages, and connect with top candidates.
+                </p>
+                <div style="text-align: center; margin: 36px 0;">
+                    <a href="${invitationLink}" style="background-color: #124A59; color: #ffffff; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 16px; display: inline-block;">
+                        Accept Invitation & Set Up Account
+                    </a>
+                </div>
+                <p style="color: #64748b; font-size: 13px; line-height: 1.5;">
+                    Or copy and paste this link into your browser:
+                    <br>
+                    <a href="${invitationLink}" style="color: #124A59; word-break: break-all;">${invitationLink}</a>
+                </p>
+                <p style="color: #94a3b8; font-size: 13px; line-height: 1.5; margin-top: 24px; border-top: 1px solid #f1f5f9; padding-top: 16px;">
+                    This invitation link is valid for 7 days. If you were not expecting this invitation, please ignore this email.
+                </p>
+            </div>
+            <div style="background-color: #f8fafc; padding: 16px 24px; text-align: center; border-top: 1px solid #e2e8f0;">
+                <p style="color: #94a3b8; font-size: 12px; margin: 0;">© 2024 Hirezium. All rights reserved.</p>
+            </div>
+        </div>
+    `
+
+    return transporter.sendMail({
+        from,
+        to,
+        subject: `You're invited to join Hirezium as a Recruiter`,
+        html,
+    })
+}
+
+export async function sendClientEnquiryConfirmationEmail(to: string, contactPerson: string, referenceId: string, companyName: string, roleCount: number) {
+    const html = `
+        <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; background-color: #ffffff;">
+            <div style="background: linear-gradient(135deg, #124A59 0%, #08262C 100%); padding: 32px 24px; text-align: center;">
+                <h1 style="color: #ffffff; margin: 0; font-size: 26px; font-weight: 700;">Hirezium</h1>
+                <p style="color: #cbd5e1; margin: 8px 0 0 0; font-size: 14px;">Where Talent Meets Opportunity.</p>
+            </div>
+            <div style="padding: 32px 24px;">
+                <h2 style="color: #124A59; margin-top: 0; font-size: 20px;">Hiring Requirements Received!</h2>
+                <p style="color: #475569; font-size: 15px; line-height: 1.6;">Dear ${contactPerson},</p>
+                <p style="color: #475569; font-size: 15px; line-height: 1.6;">
+                    Thank you for submitting your job advertising requirements for <strong>${companyName}</strong>. We have successfully received details for <strong>${roleCount} job role(s)</strong>.
+                </p>
+                <div style="background-color: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px; padding: 16px; margin: 24px 0; text-align: center;">
+                    <p style="color: #64748b; font-size: 12px; margin: 0 0 4px 0; text-transform: uppercase; font-weight: 600;">Enquiry Reference ID</p>
+                    <p style="color: #124A59; font-size: 22px; font-weight: 700; margin: 0; font-family: monospace;">${referenceId}</p>
+                </div>
+                <p style="color: #475569; font-size: 15px; line-height: 1.6;">
+                    <strong>Next Steps:</strong> Our recruitment marketing team is reviewing your requirements and will connect with you via email/phone shortly with promotional channel recommendations and quotation details.
+                </p>
+                <p style="color: #94a3b8; font-size: 13px; line-height: 1.5; margin-top: 24px; border-top: 1px solid #f1f5f9; padding-top: 16px;">
+                    Have questions? Reply directly to this email or reach us at ${process.env.EMAIL_USER || 'support@hirezium.com'}.
+                </p>
+            </div>
+            <div style="background-color: #f8fafc; padding: 16px 24px; text-align: center; border-top: 1px solid #e2e8f0;">
+                <p style="color: #94a3b8; font-size: 12px; margin: 0;">© ${new Date().getFullYear()} Hirezium. All rights reserved.</p>
+            </div>
+        </div>
+    `
+
+    return transporter.sendMail({
+        from,
+        to,
+        subject: `Hirezium: We Received Your Hiring Requirements [${referenceId}]`,
+        html,
+    })
+}
+
+export async function sendAdminNewEnquiryAlertEmail(referenceId: string, companyName: string, contactPerson: string, email: string, phone: string, roles: string[], channels: string[]) {
+    const adminEmail = process.env.EMAIL_USER || 'noreply.hirezium@gmail.com'
+    const html = `
+        <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e2e8f0; padding: 24px; border-radius: 8px;">
+            <h2 style="color: #124A59; margin-top: 0;">New Client Hiring Enquiry!</h2>
+            <p>A new client advertising enquiry has just been submitted on Hirezium.</p>
+            <table style="width: 100%; border-collapse: collapse; font-size: 14px; margin: 16px 0;">
+                <tr><td style="padding: 6px 0; color: #666;">Reference ID:</td><td style="font-weight: bold; color: #124A59;">${referenceId}</td></tr>
+                <tr><td style="padding: 6px 0; color: #666;">Company:</td><td style="font-weight: bold;">${companyName}</td></tr>
+                <tr><td style="padding: 6px 0; color: #666;">Contact Person:</td><td>${contactPerson}</td></tr>
+                <tr><td style="padding: 6px 0; color: #666;">Email:</td><td>${email}</td></tr>
+                <tr><td style="padding: 6px 0; color: #666;">Phone:</td><td>${phone}</td></tr>
+                <tr><td style="padding: 6px 0; color: #666;">Job Roles:</td><td>${roles.join(', ')}</td></tr>
+                <tr><td style="padding: 6px 0; color: #666;">Channels:</td><td>${channels.join(', ')}</td></tr>
+            </table>
+            <div style="text-align: center; margin: 24px 0;">
+                <a href="${appUrl}/dashboard/admin/campaigns" style="background-color: #124A59; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: 600; display: inline-block;">
+                    View in Admin Dashboard
+                </a>
+            </div>
+        </div>
+    `
+
+    return transporter.sendMail({
+        from,
+        to: adminEmail,
+        subject: `[New Enquiry] ${companyName} - Ref: ${referenceId}`,
+        html,
+    })
+}
+

@@ -8,7 +8,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
-import { X, Download, Loader2, FileText } from "lucide-react";
+import { Download, Loader2, FileText, ExternalLink, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 interface ResumePreviewModalProps {
@@ -25,166 +25,171 @@ export default function ResumePreviewModal({
   onClose,
 }: ResumePreviewModalProps) {
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
-  const [signedUrl, setSignedUrl] = useState<string | null>(null);
+  const [directViewUrl, setDirectViewUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isPdf, setIsPdf] = useState(true);
   const blobRef = useRef<string | null>(null);
 
-  const isOpen = open ?? !!url;
+  const targetIdentifier = url || publicId;
+  const isOpen = open ?? !!targetIdentifier;
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || !targetIdentifier) {
+      if (blobRef.current) {
+        URL.revokeObjectURL(blobRef.current);
+        blobRef.current = null;
+      }
+      setBlobUrl(null);
+      setDirectViewUrl(null);
+      return;
+    }
 
     fetchAndPreview();
 
-    // Refresh signed URL before expiry (5 min → refresh at 4 min)
-    const interval = setInterval(fetchAndPreview, 4 * 60 * 1000);
-
     return () => {
-      clearInterval(interval);
-      if (blobRef.current) URL.revokeObjectURL(blobRef.current);
+      if (blobRef.current) {
+        URL.revokeObjectURL(blobRef.current);
+        blobRef.current = null;
+      }
     };
-  }, [url, publicId, isOpen]);
+  }, [targetIdentifier, isOpen]);
 
   async function fetchAndPreview() {
+    if (!targetIdentifier) return;
+
     setLoading(true);
     setError(null);
 
     try {
-      let finalPublicId = publicId;
-
-      // Fallback for legacy URLs
-      if (!finalPublicId && url) {
-        const parts = url.split("/");
-        const uploadIndex = parts.findIndex((p) => p === "upload");
-        if (uploadIndex !== -1) {
-          let start = uploadIndex + 1;
-          if (parts[start]?.startsWith("v")) start++;
-          finalPublicId = parts.slice(start).join("/");
-        }
-      }
-
-      if (!finalPublicId) {
-        throw new Error("Resume ID missing. Please re-upload.");
-      }
-
-      // Determine if PDF based on extension
-      const extension = finalPublicId.split(".").pop()?.toLowerCase();
-      const isPdfFile = extension === "pdf";
+      const lower = targetIdentifier.toLowerCase();
+      const isPdfFile = !lower.includes(".doc") && !lower.includes(".docx");
       setIsPdf(isPdfFile);
 
-      const token = localStorage.getItem("token");
+      // The universal resume view URL on the local Next.js server
+      const proxyUrl = `/api/resume/view?url=${encodeURIComponent(targetIdentifier)}`;
+      setDirectViewUrl(proxyUrl);
 
-      const signRes = await fetch(
-        `/api/resume/sign?publicId=${encodeURIComponent(finalPublicId)}`,
-        { headers: { Authorization: `Bearer ${token}` } },
-      );
+      // Fetch the binary file through the proxy
+      const res = await fetch(proxyUrl);
 
-      if (!signRes.ok) {
-        const data = await signRes.json();
-        throw new Error(data.error || "Failed to sign URL");
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson.error || `Server returned ${res.status}: Failed to load resume`);
       }
 
-      const { signedUrl } = await signRes.json();
-      setSignedUrl(signedUrl);
+      const fileBlob = await res.blob();
 
-      const pdfRes = await fetch(signedUrl);
-      if (!pdfRes.ok) throw new Error("Failed to load PDF");
+      // Ensure Content-Type is application/pdf for PDFs so the browser iframe renders it
+      const viewBlob = isPdfFile
+        ? new Blob([fileBlob], { type: "application/pdf" })
+        : fileBlob;
 
-      const blob = await pdfRes.blob();
-
-      // Force application/pdf for PDF files to prevent auto-download
-      const finalBlob = isPdfFile
-        ? new Blob([blob], { type: "application/pdf" })
-        : blob;
-
-      const newBlobUrl = URL.createObjectURL(finalBlob);
+      const newBlobUrl = URL.createObjectURL(viewBlob);
 
       if (blobRef.current) URL.revokeObjectURL(blobRef.current);
       blobRef.current = newBlobUrl;
       setBlobUrl(newBlobUrl);
     } catch (err: any) {
-      console.error(err);
-      setError(err.message || "Preview failed");
+      console.error("Resume preview failed:", err);
+      setError(err.message || "Failed to load resume preview.");
     } finally {
       setLoading(false);
     }
   }
 
-  async function handleDownload() {
-    if (!signedUrl) return;
-
-    try {
-      const res = await fetch(signedUrl);
-      if (!res.ok) throw new Error("Download failed");
-
-      const blob = await res.blob();
-      const blobUrl = URL.createObjectURL(blob);
-
-      const a = document.createElement("a");
-      a.href = blobUrl;
-      a.download = "Resume.pdf";
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-
-      URL.revokeObjectURL(blobUrl);
-    } catch (err) {
-      console.error(err);
-      alert("Failed to download resume.");
-    }
+  function handleDownload() {
+    if (!targetIdentifier) return;
+    const downloadUrl = `/api/resume/view?url=${encodeURIComponent(targetIdentifier)}&download=true`;
+    const a = document.createElement("a");
+    a.href = downloadUrl;
+    a.download = "Resume.pdf";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
   }
 
-  if (!isOpen && !url) return null;
+  function handleOpenNewTab() {
+    if (!targetIdentifier) return;
+    window.open(`/api/resume/view?url=${encodeURIComponent(targetIdentifier)}`, "_blank");
+  }
+
+  if (!isOpen && !targetIdentifier) return null;
 
   return (
     <Dialog open={isOpen} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-4xl w-[95vw] h-[90vh] p-0 flex flex-col overflow-hidden">
-        <DialogHeader className="p-4 pr-12 border-b flex justify-between flex-row items-center">
+      <DialogContent className="max-w-4xl w-[95vw] h-[90vh] p-0 flex flex-col overflow-hidden bg-white border border-[#E6E2D6] rounded-xl shadow-2xl">
+        <DialogHeader className="p-4 pr-12 border-b border-[#E6E2D6] flex justify-between flex-row items-center bg-[#FAF9F6]">
           <div>
-            <DialogTitle>Secure Resume Preview</DialogTitle>
+            <DialogTitle className="text-base font-bold text-[#0B3048]">
+              Resume Preview
+            </DialogTitle>
             <DialogDescription className="sr-only">
-              Secure resume preview
+              Document viewer for applicant resume
             </DialogDescription>
           </div>
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={handleDownload}>
-              <Download className="w-4 h-4 mr-2" />
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleOpenNewTab}
+              className="h-8 text-xs gap-1.5 border-[#E6E2D6] text-[#0B3048] hover:bg-[#F2F0E9]"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              Open in Tab
+            </Button>
+            <Button
+              variant="default"
+              size="sm"
+              onClick={handleDownload}
+              className="h-8 text-xs gap-1.5 bg-[#0B3048] hover:bg-[#061A27] text-[#F2F0E9] font-semibold shadow-xs"
+            >
+              <Download className="w-3.5 h-3.5 text-[#B9F12F]" />
               Download
             </Button>
-
           </div>
         </DialogHeader>
 
-        <div className="flex-1 bg-gray-100">
+        <div className="flex-1 bg-gray-100 relative">
           {loading ? (
             <div className="h-full flex flex-col items-center justify-center gap-3">
-              <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
-              <p className="text-sm text-gray-500">Loading preview…</p>
+              <Loader2 className="w-8 h-8 animate-spin text-[#0B3048]" />
+              <p className="text-sm text-[#4A463B] font-medium">Loading resume document…</p>
             </div>
           ) : error ? (
-            <div className="h-full flex flex-col items-center justify-center gap-4">
-              <p className="text-red-600 text-sm">{error}</p>
-              <Button variant="outline" onClick={fetchAndPreview}>
-                Retry
-              </Button>
+            <div className="h-full flex flex-col items-center justify-center gap-4 p-6 text-center">
+              <div className="w-12 h-12 rounded-full bg-rose-100 flex items-center justify-center text-rose-600">
+                <FileText className="w-6 h-6" />
+              </div>
+              <div>
+                <p className="text-base font-semibold text-[#0B3048]">Failed to load resume preview</p>
+                <p className="text-xs text-rose-600 mt-1 max-w-md">{error}</p>
+              </div>
+              <div className="flex gap-2">
+                <Button variant="outline" size="sm" onClick={fetchAndPreview} className="gap-1.5 border-[#E6E2D6] text-[#0B3048]">
+                  <RefreshCw className="w-3.5 h-3.5" /> Retry
+                </Button>
+                {directViewUrl && (
+                  <Button size="sm" onClick={handleOpenNewTab} className="gap-1.5 bg-[#0B3048] text-[#F2F0E9] hover:bg-[#061A27]">
+                    <ExternalLink className="w-3.5 h-3.5 text-[#B9F12F]" /> Open Direct Link
+                  </Button>
+                )}
+              </div>
             </div>
           ) : !isPdf ? (
             <div className="h-full flex flex-col items-center justify-center gap-4 p-6 text-center">
-              <FileText className="w-16 h-16 text-gray-400" />
+              <FileText className="w-16 h-16 text-[#0B3048]" />
               <div>
-                <p className="text-lg font-medium text-gray-900">
-                  Preview not available
+                <p className="text-lg font-bold text-[#0B3048]">
+                  Word Document (.docx / .doc)
                 </p>
-                <p className="text-sm text-gray-500 mt-1">
-                  This file type cannot be previewed directly. Please download
-                  to view.
+                <p className="text-sm text-[#4A463B] mt-1 max-w-sm">
+                  Word documents cannot be previewed natively in the browser frame. Click Download to review the file.
                 </p>
               </div>
-              <Button onClick={handleDownload}>
-                <Download className="w-4 h-4 mr-2" />
-                Download File
+              <Button onClick={handleDownload} className="bg-[#0B3048] hover:bg-[#061A27] text-[#F2F0E9] gap-2 font-semibold">
+                <Download className="w-4 h-4 text-[#B9F12F]" />
+                Download Document
               </Button>
             </div>
           ) : blobUrl ? (
@@ -192,7 +197,7 @@ export default function ResumePreviewModal({
               src={blobUrl}
               className="w-full h-full"
               style={{ border: "none" }}
-              title="Resume Preview"
+              title="Resume Document Preview"
             />
           ) : null}
         </div>

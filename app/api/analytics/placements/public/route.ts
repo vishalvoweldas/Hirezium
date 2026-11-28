@@ -18,14 +18,10 @@ export async function GET(request: NextRequest) {
         })
 
         // Fetch company stats if requested
-        let companyStats = []
+        let companyStats: any[] = []
         if (includeCompanies) {
-            const companyStatsQuery = year
-                ? { where: { year: parseInt(year) } }
-                : {}
-
             companyStats = await prisma.companyPlacementStats.findMany({
-                ...companyStatsQuery,
+                where: year ? { year: parseInt(year) } : undefined,
                 orderBy: [
                     { year: 'desc' },
                     { placedCount: 'desc' }
@@ -44,9 +40,15 @@ export async function GET(request: NextRequest) {
             orderBy: { year: 'desc' }
         })
 
+        // Get count of distinct hiring companies without exposing company names
+        const distinctCompanies = await prisma.companyPlacementStats.groupBy({
+            by: ['companyName'],
+        })
+
         return NextResponse.json({
             yearlyStats,
             companyStats,
+            totalCompaniesCount: distinctCompanies.length,
             availableYears: availableYears.map(y => y.year),
             success: true
         })

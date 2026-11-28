@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Briefcase, Users, FileText, LogOut, BarChart } from "lucide-react";
+import { BrandLogo } from "@/components/BrandLogo";
 
 export default function RecruiterDashboard() {
   const router = useRouter();
@@ -19,15 +20,6 @@ export default function RecruiterDashboard() {
   useEffect(() => {
     checkAuth();
     fetchStats();
-
-    // Auto-refresh stats every 3 seconds
-    const interval = setInterval(() => {
-      fetchStats();
-    }, 3000);
-
-    return () => {
-      clearInterval(interval);
-    };
   }, []);
 
   const checkAuth = async () => {
@@ -58,23 +50,11 @@ export default function RecruiterDashboard() {
   const fetchStats = async () => {
     const token = localStorage.getItem("token");
     try {
-      console.log("Fetching stats...", new Date().toLocaleTimeString());
       const res = await fetch("/api/jobs?mine=true", {
         headers: { Authorization: `Bearer ${token}` },
       });
       const data = await res.json();
-
-      // Filter jobs by current recruiter (this would be done server-side in production)
       const myJobs = data.jobs || [];
-
-      console.log(
-        "All jobs from API:",
-        myJobs.map((j: any) => ({
-          id: j.id,
-          title: j.title,
-          isActive: j.isActive,
-        })),
-      );
 
       const newStats = {
         totalJobs: myJobs.length,
@@ -85,7 +65,6 @@ export default function RecruiterDashboard() {
         ),
       };
 
-      console.log("Stats updated:", newStats);
       setStats(newStats);
     } catch (error) {
       console.error("Failed to fetch stats:", error);
@@ -99,174 +78,176 @@ export default function RecruiterDashboard() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-[#FAF9F6] font-sans">
       {/* Navbar */}
-      <nav className="gradient-primary text-white">
-        <div className="container mx-auto px-4 py-4">
-          <div className="flex items-center justify-between">
-            <Link href="/" className="flex items-center gap-0 text-lg md:text-2xl font-heading font-bold">
-              <img src="/icon-transparent.png" alt="Hirezium Logo" className="w-12 h-12 md:w-16 md:h-16 object-contain" />
-              <span>Hirezium</span>
-            </Link>
-            <div className="flex items-center gap-4">
-              <span className="text-sm">
-                Welcome, {user?.profile?.companyName || "Recruiter"}
-              </span>
-              <Button
-                variant="ghost"
-                className="text-white hover:bg-white/10"
-                onClick={handleLogout}
-              >
-                <LogOut className="w-4 h-4 mr-2" />
-                Logout
-              </Button>
-            </div>
+      <nav className="gradient-primary text-white border-b border-white/10 shadow-sm sticky top-0 z-50">
+        <div className="container mx-auto px-4 py-3 flex items-center justify-between">
+          <BrandLogo size="default" />
+          <div className="flex items-center gap-3">
+            <span className="text-xs text-[#F2F0E9]/75 font-medium border-l border-white/15 pl-3">
+              {user?.profile?.companyName || "Recruiter Workspace"}
+            </span>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-[#F2F0E9] hover:bg-white/10 h-8 px-2.5 text-xs font-medium"
+              onClick={handleLogout}
+            >
+              <LogOut className="w-3.5 h-3.5 mr-1" />
+              Logout
+            </Button>
           </div>
         </div>
       </nav>
 
       {/* Content */}
-      <div className="container mx-auto px-4 py-8">
-        <h1 className="text-3xl font-heading font-bold mb-8">
-          Recruiter Dashboard
-        </h1>
+      <div className="container mx-auto px-4 py-8 max-w-6xl animate-fade-up">
+        <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-heading font-extrabold text-[#0B3048]">
+              Recruiter Workspace
+            </h1>
+            <p className="text-xs sm:text-sm text-[#4A463B] mt-0.5">
+              Manage your advertised job openings and candidate applications
+            </p>
+          </div>
+          <Link href="/dashboard/recruiter/jobs/new">
+            <Button size="sm" className="bg-[#B9F12F] text-[#0B3048] hover:bg-[#CCFF33] font-bold h-9 px-4 text-xs shadow-xs transition-all hover:-translate-y-0.5">
+              <Briefcase className="w-3.5 h-3.5 mr-1.5 text-[#0B3048]" />
+              Post New Opening
+            </Button>
+          </Link>
+        </div>
 
         {/* Stats Cards */}
-        <div className="grid md:grid-cols-3 gap-6 mb-8">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium">Total Jobs</CardTitle>
-              <Briefcase className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{stats.totalJobs}</div>
-              <p className="text-xs text-muted-foreground">
-                Jobs you've posted
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium">Active Jobs</CardTitle>
-              <FileText className="h-4 w-4 text-green-600" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-green-600">
-                {stats.activeJobs}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+          <Card className="bg-white border-[#E6E2D6] shadow-xs card-hover">
+            <CardContent className="p-5 flex items-center justify-between">
+              <div>
+                <p className="text-xs font-medium text-[#4A463B] mb-1">Total Jobs</p>
+                <div className="text-2xl font-bold font-mono text-[#0B3048]">{stats.totalJobs}</div>
               </div>
-              <p className="text-xs text-muted-foreground">
-                Accepting applications
-              </p>
+              <div className="w-10 h-10 rounded-lg bg-[#0B3048]/10 text-[#0B3048] flex items-center justify-center">
+                <Briefcase className="w-5 h-5" />
+              </div>
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium">
-                Total Applicants
-              </CardTitle>
-              <Users className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{stats.totalApplicants}</div>
-              <p className="text-xs text-muted-foreground">
-                Across all your jobs
-              </p>
+          <Card className="bg-white border-[#E6E2D6] shadow-xs card-hover">
+            <CardContent className="p-5 flex items-center justify-between">
+              <div>
+                <p className="text-xs font-medium text-[#4A463B] mb-1">Active Listings</p>
+                <div className="text-2xl font-bold font-mono text-[#0B3048]">
+                  {stats.activeJobs}
+                </div>
+              </div>
+              <div className="w-10 h-10 rounded-lg bg-[#B9F12F]/30 text-[#0B3048] flex items-center justify-center">
+                <FileText className="w-5 h-5" />
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="bg-white border-[#E6E2D6] shadow-xs card-hover">
+            <CardContent className="p-5 flex items-center justify-between">
+              <div>
+                <p className="text-xs font-medium text-[#4A463B] mb-1">Total Applicants</p>
+                <div className="text-2xl font-bold font-mono text-[#0B3048]">{stats.totalApplicants}</div>
+              </div>
+              <div className="w-10 h-10 rounded-lg bg-[#0B3048]/10 text-[#0B3048] flex items-center justify-center">
+                <Users className="w-5 h-5" />
+              </div>
             </CardContent>
           </Card>
         </div>
 
-        {/* Quick Actions */}
-        <div className="grid md:grid-cols-3 gap-6">
+        {/* Quick Actions Grid */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
           <Card
-            className="card-hover cursor-pointer"
+            className="bg-white border-[#E6E2D6] hover:border-[#0B3048]/40 transition-all cursor-pointer shadow-xs p-5 card-hover"
             onClick={() => router.push("/dashboard/recruiter/jobs/new")}
           >
-            <CardHeader>
-              <Briefcase className="w-12 h-12 text-primary-dark mb-4" />
-              <CardTitle>Post New Job</CardTitle>
-              <p className="text-gray-600">
-                Create a new job posting to attract talent
-              </p>
-            </CardHeader>
+            <div className="flex items-center gap-2.5 mb-1.5">
+              <div className="w-8 h-8 rounded-md bg-[#0B3048] text-[#B9F12F] flex items-center justify-center">
+                <Briefcase className="w-4 h-4" />
+              </div>
+              <CardTitle className="text-sm font-bold text-[#0B3048]">Post New Job</CardTitle>
+            </div>
+            <p className="text-xs text-[#4A463B] leading-relaxed">
+              Create a new job posting to receive candidate applications
+            </p>
           </Card>
 
           <Card
-            className="card-hover cursor-pointer"
+            className="bg-white border-[#E6E2D6] hover:border-[#0B3048]/40 transition-all cursor-pointer shadow-xs p-5 card-hover"
             onClick={() => router.push("/dashboard/recruiter/jobs")}
           >
-            <CardHeader>
-              <FileText className="w-12 h-12 text-primary-dark mb-4" />
-              <CardTitle>Manage Jobs</CardTitle>
-              <p className="text-gray-600">View and edit your job postings</p>
-            </CardHeader>
+            <div className="flex items-center gap-2.5 mb-1.5">
+              <div className="w-8 h-8 rounded-md bg-[#0B3048] text-[#B9F12F] flex items-center justify-center">
+                <FileText className="w-4 h-4" />
+              </div>
+              <CardTitle className="text-sm font-bold text-[#0B3048]">Manage Jobs</CardTitle>
+            </div>
+            <p className="text-xs text-[#4A463B] leading-relaxed">View and edit your published job listings</p>
           </Card>
 
           <Card
-            className="card-hover cursor-pointer"
+            className="bg-white border-[#E6E2D6] hover:border-[#0B3048]/40 transition-all cursor-pointer shadow-xs p-5 card-hover"
             onClick={() => router.push("/dashboard/recruiter/applicants")}
           >
-            <CardHeader>
-              <Users className="w-12 h-12 text-primary-dark mb-4" />
-              <CardTitle>View Applicants</CardTitle>
-              <p className="text-gray-600">
-                Review and manage job applications
-              </p>
-            </CardHeader>
+            <div className="flex items-center gap-2.5 mb-1.5">
+              <div className="w-8 h-8 rounded-md bg-[#0B3048] text-[#B9F12F] flex items-center justify-center">
+                <Users className="w-4 h-4" />
+              </div>
+              <CardTitle className="text-sm font-bold text-[#0B3048]">View Applicants</CardTitle>
+            </div>
+            <p className="text-xs text-[#4A463B] leading-relaxed">
+              Track applicant pipeline stages and view resumes
+            </p>
           </Card>
 
           <Card
-            className="card-hover cursor-pointer"
+            className="bg-white border-[#E6E2D6] hover:border-[#0B3048]/40 transition-all cursor-pointer shadow-xs p-5 card-hover"
             onClick={() => router.push("/dashboard/recruiter/analytics")}
           >
-            <CardHeader>
-              <BarChart className="w-12 h-12 text-primary-dark mb-4" />
-              <CardTitle>Analytics</CardTitle>
-              <p className="text-gray-600">
-                View placement metrics and statistics
-              </p>
-            </CardHeader>
+            <div className="flex items-center gap-2.5 mb-1.5">
+              <div className="w-8 h-8 rounded-md bg-[#0B3048] text-[#B9F12F] flex items-center justify-center">
+                <BarChart className="w-4 h-4" />
+              </div>
+              <CardTitle className="text-sm font-bold text-[#0B3048]">Analytics</CardTitle>
+            </div>
+            <p className="text-xs text-[#4A463B] leading-relaxed">
+              Review hiring campaign metrics and candidate volume
+            </p>
           </Card>
 
           <Card
-            className="card-hover cursor-pointer"
-            onClick={() => router.push("/dashboard/placements/manage")}
-          >
-            <CardHeader>
-              <FileText className="w-12 h-12 text-blue-600 mb-4" />
-              <CardTitle>Placement Data</CardTitle>
-              <p className="text-gray-600">
-                Upload placement data for home page
-              </p>
-            </CardHeader>
-          </Card>
-
-
-          <Card
-            className="card-hover cursor-pointer"
+            className="bg-white border-[#E6E2D6] hover:border-[#0B3048]/40 transition-all cursor-pointer shadow-xs p-5 card-hover"
             onClick={() => router.push("/dashboard/recruiter/email")}
           >
-            <CardHeader>
-              <Users className="w-12 h-12 text-purple-600 mb-4" />
-              <CardTitle>Email Candidates</CardTitle>
-              <p className="text-gray-600">
-                Send bulk emails to candidates via Excel upload
-              </p>
-            </CardHeader>
+            <div className="flex items-center gap-2.5 mb-1.5">
+              <div className="w-8 h-8 rounded-md bg-[#0B3048] text-[#B9F12F] flex items-center justify-center">
+                <Users className="w-4 h-4" />
+              </div>
+              <CardTitle className="text-sm font-bold text-[#0B3048]">Email Candidates</CardTitle>
+            </div>
+            <p className="text-xs text-[#4A463B] leading-relaxed">
+              Send updates to applicants via structured email batches
+            </p>
           </Card>
 
           <Card
-            className="card-hover cursor-pointer"
+            className="bg-white border-[#E6E2D6] hover:border-[#0B3048]/40 transition-all cursor-pointer shadow-xs p-5 card-hover"
             onClick={() => router.push("/dashboard/recruiter/profile")}
           >
-            <CardHeader>
-              <Users className="w-12 h-12 text-teal-600 mb-4" />
-              <CardTitle>Profile Settings</CardTitle>
-              <p className="text-gray-600">
-                Update you profile, change password and email
-              </p>
-            </CardHeader>
+            <div className="flex items-center gap-2.5 mb-1.5">
+              <div className="w-8 h-8 rounded-md bg-[#0B3048] text-[#B9F12F] flex items-center justify-center">
+                <Users className="w-4 h-4" />
+              </div>
+              <CardTitle className="text-sm font-bold text-[#0B3048]">Profile Settings</CardTitle>
+            </div>
+            <p className="text-xs text-[#4A463B] leading-relaxed">
+              Update organization profile and credentials
+            </p>
           </Card>
         </div>
       </div>

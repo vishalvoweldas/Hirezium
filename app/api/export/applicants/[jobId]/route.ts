@@ -82,26 +82,12 @@ async function exportApplicantsHandler(
 
 
         // Transform data
+        const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://www.hirezium.com'
         const applicantsData: ApplicantData[] = applications.map((app: any) => {
-            // Logic for resume URL:
-            // 1. Try to get signed URL from public ID (application specific or profile)
-            // 2. Fallback to existing URL logic (legacy or external links)
-
-            let resumeUrl = undefined
-            const publicId = app.resumePublicId || app.candidate.candidateProfile?.resumePublicId
-
-            if (publicId) {
-                try {
-                    resumeUrl = generateSignedUrl(publicId)
-                } catch (e) {
-                    console.error('Error signing URL for publicId:', publicId, e)
-                }
-            }
-
-            // Fallback if no signed URL generated
-            if (!resumeUrl) {
-                resumeUrl = getPreviewResumeUrl(app.resumeUrl || app.candidate.candidateProfile?.resumeUrl) || undefined
-            }
+            const rawResume = app.resumeUrl || app.candidate.candidateProfile?.resumeUrl
+            const resumeUrl = rawResume
+                ? `${baseUrl}/api/resume/view?url=${encodeURIComponent(rawResume)}`
+                : undefined
 
             return {
                 name: app.candidate.candidateProfile

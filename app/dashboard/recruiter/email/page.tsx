@@ -197,7 +197,7 @@ export default function BulkEmailPage() {
               <CardHeader>
                 <CardTitle>1. Upload Candidate List</CardTitle>
                 <CardDescription>
-                  Upload an Excel or CSV file with "Name" and "Email" columns.
+                  Upload an Excel or CSV file with &quot;Name&quot; and &quot;Email&quot; columns.
                 </CardDescription>
               </CardHeader>
               <CardContent>

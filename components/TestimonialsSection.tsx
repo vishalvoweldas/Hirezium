@@ -145,7 +145,7 @@ export default function TestimonialsSection() {
 
                                 {/* Feedback */}
                                 <p className="text-secondary-dark text-sm leading-relaxed mb-4">
-                                    "{testimonial.feedback}"
+                                    &ldquo;{testimonial.feedback}&rdquo;
                                 </p>
 
                                 {/* Badge */}
