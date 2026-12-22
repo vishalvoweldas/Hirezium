@@ -297,6 +297,32 @@ export async function extractResumeTextWithStatus(
     }
 
     try {
+        // pdfjs-dist v5 (used by pdf-parse v2) expects DOMMatrix in Node serverless runtimes
+        // where browser globals / @napi-rs/canvas globals are absent (e.g. Vercel Linux).
+        const g = globalThis as Record<string, unknown>
+        if (typeof g.DOMMatrix === 'undefined') {
+            g.DOMMatrix = class DOMMatrix {
+                a = 1; b = 0; c = 0; d = 1; e = 0; f = 0
+                is2D = true
+                constructor(init?: number[] | string) {
+                    if (Array.isArray(init) && init.length >= 6) {
+                        ;[this.a, this.b, this.c, this.d, this.e, this.f] = init
+                    }
+                }
+                multiply() { return new (g.DOMMatrix as any)() }
+                translate() { return new (g.DOMMatrix as any)() }
+                scale() { return new (g.DOMMatrix as any)() }
+                inverse() { return new (g.DOMMatrix as any)() }
+                transformPoint(p: { x?: number; y?: number }) { return { x: p?.x ?? 0, y: p?.y ?? 0 } }
+            }
+        }
+        if (typeof g.ImageData === 'undefined') {
+            g.ImageData = class ImageData {}
+        }
+        if (typeof g.Path2D === 'undefined') {
+            g.Path2D = class Path2D {}
+        }
+
         const pdfParseMod: any = await import('pdf-parse')
         let extracted = ''
         if (typeof pdfParseMod.PDFParse === 'function') {
