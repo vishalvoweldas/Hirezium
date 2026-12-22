@@ -39,9 +39,8 @@ export default function EditJobPage() {
 
     const fetchJob = async () => {
         try {
-            const token = localStorage.getItem('token')
             const res = await fetch(`/api/jobs/${params.jobId}`, {
-                headers: { Authorization: `Bearer ${token}` },
+
             })
             const job = await res.json()
 
@@ -80,13 +79,11 @@ export default function EditJobPage() {
         e.preventDefault()
         setLoading(true)
 
-        const token = localStorage.getItem('token')
         try {
             const res = await fetch(`/api/jobs/${params.jobId}`, {
                 method: 'PUT',
                 headers: {
                     'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
                 },
                 body: JSON.stringify(formData),
             })

@@ -2,7 +2,9 @@
 
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
-import { useParams, useRouter } from 'next/navigation'
+import { useParams, useRouter, useSearchParams } from 'next/navigation'
+import { Share2 } from 'lucide-react'
+import { useToast } from '@/components/shared/ToastProvider'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -34,6 +36,10 @@ import remarkGfm from 'remark-gfm'
 export default function JobDetailsPage() {
     const params = useParams()
     const router = useRouter()
+    const searchParams = useSearchParams()
+    const { showToast } = useToast()
+    const rawFrom = searchParams?.get('from') || ''
+    const safeBackHref = rawFrom.startsWith('/') && !rawFrom.startsWith('//') ? rawFrom : '/jobs'
     const [job, setJob] = useState<any>(null)
     const [similarJobs, setSimilarJobs] = useState<any[]>([])
     const [loading, setLoading] = useState(true)
@@ -59,20 +65,18 @@ export default function JobDetailsPage() {
         }
     }, [isAuthenticated, userRole, job])
 
-    const checkAuth = () => {
-        const token = localStorage.getItem('token')
-        const userStr = localStorage.getItem('user')
-
-        if (token && userStr) {
-            try {
-                const user = JSON.parse(userStr)
+    const checkAuth = async () => {
+        try {
+            const res = await fetch('/api/auth/me', { credentials: 'same-origin' })
+            if (res.ok) {
+                const data = await res.json()
                 setIsAuthenticated(true)
-                setUserRole(user.role)
-            } catch (error) {
+                setUserRole(data.user?.role || null)
+            } else {
                 setIsAuthenticated(false)
                 setUserRole(null)
             }
-        } else {
+        } catch {
             setIsAuthenticated(false)
             setUserRole(null)
         }
@@ -104,9 +108,8 @@ export default function JobDetailsPage() {
 
     const checkExistingApplication = async () => {
         try {
-            const token = localStorage.getItem('token')
             const res = await fetch(`/api/applications?jobId=${params.id}`, {
-                headers: { Authorization: `Bearer ${token}` },
+
             })
             const data = await res.json()
             if (data.applications && data.applications.length > 0) {
@@ -120,9 +123,8 @@ export default function JobDetailsPage() {
 
     const fetchProfile = async () => {
         try {
-            const token = localStorage.getItem('token')
             const res = await fetch('/api/auth/me', {
-                headers: { Authorization: `Bearer ${token}` },
+
             })
             const data = await res.json()
             if (data?.user?.profile) {
@@ -134,11 +136,51 @@ export default function JobDetailsPage() {
     }
 
     const handleApplyClick = () => {
+        if (applied) return
         if (!isAuthenticated) {
-            router.push(`/auth/login?redirect=/jobs/${params.id}`)
+            router.push(`/auth/login?redirect=${encodeURIComponent(`/jobs/${params.id}`)}`)
             return
         }
         setShowApplyModal(true)
+    }
+
+    const handleToggleSave = async () => {
+        if (!isAuthenticated) {
+            router.push(`/auth/login?redirect=${encodeURIComponent(`/jobs/${params.id}`)}`)
+            return
+        }
+        try {
+            const res = await fetch('/api/saved-jobs', {
+                method: saved ? 'DELETE' : 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ jobId: params.id }),
+            })
+            if (res.ok) {
+                setSaved(!saved)
+                showToast(!saved ? 'Job saved to your profile' : 'Removed from saved jobs', 'success')
+            }
+        } catch {
+            showToast('Could not update saved job', 'error')
+        }
+    }
+
+    const handleShare = async () => {
+        const shareUrl = typeof window !== 'undefined' ? window.location.href : ''
+        try {
+            if (navigator.share) {
+                await navigator.share({
+                    title: job?.title || 'Job Opening on Hirezium',
+                    url: shareUrl,
+                })
+            } else if (navigator.clipboard) {
+                await navigator.clipboard.writeText(shareUrl)
+                showToast('Job link copied to clipboard', 'success')
+            }
+        } catch {
+            // User cancelled share sheet
+        }
     }
 
     const handleSubmitApplication = async (data: {
@@ -150,12 +192,10 @@ export default function JobDetailsPage() {
     }) => {
         setApplying(true)
         try {
-            const token = localStorage.getItem('token')
             const res = await fetch('/api/applications', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
                 },
                 body: JSON.stringify({
                     jobId: params.id,
@@ -170,15 +210,20 @@ export default function JobDetailsPage() {
             if (res.ok) {
                 setApplied(true)
                 setShowApplyModal(false)
+                showToast('Application submitted successfully!', 'success')
                 setTimeout(() => {
-                    router.push('/dashboard/candidate/applied')
-                }, 1500)
+                    router.push('/candidate/applied')
+                }, 1200)
             } else {
                 const responseData = await res.json()
+                if (res.status === 409) {
+                    setApplied(true)
+                    setShowApplyModal(false)
+                }
                 throw new Error(responseData.error || 'Failed to submit application')
             }
         } catch (error: any) {
-            alert(error.message || 'Failed to submit application')
+            showToast(error.message || 'Failed to submit application', 'error')
             throw error
         } finally {
             setApplying(false)
@@ -255,7 +300,7 @@ export default function JobDetailsPage() {
 
                     {/* Back Link */}
                     <Link
-                        href="/jobs"
+                        href={safeBackHref}
                         className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#A9BEC7] hover:text-[#B9F12F] transition-colors mb-6"
                     >
                         <ArrowLeft className="w-3.5 h-3.5" />
@@ -514,11 +559,19 @@ export default function JobDetailsPage() {
 
                                 <Button
                                     variant="outline"
-                                    onClick={() => setSaved(!saved)}
-                                    className="w-full border-[#E6E2D6] text-[#0B3048] font-semibold h-10 rounded-xl text-xs hover:bg-[#FAF9F6]"
+                                    onClick={handleToggleSave}
+                                    className="w-full border-[#E6E2D6] text-[#0B3048] font-semibold h-11 rounded-xl text-xs hover:bg-[#FAF9F6]"
                                 >
                                     <Bookmark className={`w-3.5 h-3.5 mr-1.5 ${saved ? 'fill-[#0B3048]' : ''}`} />
                                     {saved ? 'Saved in Profile' : 'Save Job'}
+                                </Button>
+                                <Button
+                                    variant="outline"
+                                    onClick={handleShare}
+                                    className="w-full border-[#E6E2D6] text-[#0B3048] font-semibold h-11 rounded-xl text-xs hover:bg-[#FAF9F6]"
+                                >
+                                    <Share2 className="w-3.5 h-3.5 mr-1.5" />
+                                    Share Job
                                 </Button>
                             </div>
 
@@ -546,13 +599,22 @@ export default function JobDetailsPage() {
                         </div>
 
                         <div className="flex items-center gap-3 shrink-0">
-                            <Button
-                                onClick={handleApplyClick}
-                                className="bg-[#B9F12F] hover:bg-[#CCFF33] text-[#0B3048] font-bold px-7 h-12 text-xs rounded-full shadow-md flex items-center gap-1.5"
-                            >
-                                <span>{applied ? 'Already Applied' : 'Apply Now'}</span>
-                                <ArrowUpRight className="w-4 h-4" />
-                            </Button>
+                            {applied ? (
+                                <Link href="/candidate/applied">
+                                    <Button className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-7 h-12 text-xs rounded-full shadow-md flex items-center gap-1.5">
+                                        <CheckCircle2 className="w-4 h-4" />
+                                        <span>View Application</span>
+                                    </Button>
+                                </Link>
+                            ) : (
+                                <Button
+                                    onClick={handleApplyClick}
+                                    className="bg-[#B9F12F] hover:bg-[#CCFF33] text-[#0B3048] font-bold px-7 h-12 text-xs rounded-full shadow-md flex items-center gap-1.5"
+                                >
+                                    <span>Apply Now</span>
+                                    <ArrowUpRight className="w-4 h-4" />
+                                </Button>
+                            )}
                         </div>
                     </div>
                 </div>
@@ -612,8 +674,48 @@ export default function JobDetailsPage() {
                 />
             )}
 
+            {/* Sticky Mobile Action Bar */}
+            <div className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-slate-200 px-3 py-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] shadow-lg">
+                <div className="flex items-center gap-2 max-w-xl mx-auto">
+                    <button
+                        type="button"
+                        onClick={handleToggleSave}
+                        aria-label={saved ? 'Unsave job' : 'Save job'}
+                        className="inline-flex items-center justify-center w-11 h-11 rounded-xl border border-slate-200 text-[#0B3048] shrink-0"
+                    >
+                        <Bookmark className={`w-5 h-5 ${saved ? 'fill-[#0B3048]' : ''}`} />
+                    </button>
+                    <button
+                        type="button"
+                        onClick={handleShare}
+                        aria-label="Share job"
+                        className="inline-flex items-center justify-center w-11 h-11 rounded-xl border border-slate-200 text-[#0B3048] shrink-0"
+                    >
+                        <Share2 className="w-5 h-5" />
+                    </button>
+                    {applied ? (
+                        <Button
+                            disabled
+                            className="flex-1 min-h-[44px] bg-emerald-600 text-white font-bold rounded-xl"
+                        >
+                            <CheckCircle2 className="w-4 h-4 mr-1.5" />
+                            Already Applied
+                        </Button>
+                    ) : (
+                        <Button
+                            onClick={handleApplyClick}
+                            className="flex-1 min-h-[44px] bg-[#B9F12F] hover:bg-[#a6dc24] text-[#061D29] font-bold rounded-xl"
+                        >
+                            Apply Now
+                        </Button>
+                    )}
+                </div>
+            </div>
+
             {/* Global Footer */}
-            <Footer />
+            <div className="pb-20 lg:pb-0">
+                <Footer />
+            </div>
         </div>
     )
 }

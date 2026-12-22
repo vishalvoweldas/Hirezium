@@ -152,11 +152,54 @@ export default function ApplicationTimeline({
 
     const resolvedHistory = getResolvedHistory()
 
-    // Stepper variant (Horizontal progress pipeline)
+    // Stepper variant: vertical compact timeline on smartphones, horizontal progress pipeline on sm+
     if (variant === 'stepper') {
         return (
-            <div className={`w-full py-2 ${className}`}>
-                <div className="flex items-center justify-between relative">
+            <div className={`w-full py-2 min-w-0 ${className}`}>
+                {/* Mobile vertical stepper (< sm) */}
+                <div className="sm:hidden space-y-2.5 pl-1">
+                    {STAGES.map((stage, idx) => {
+                        const isPast = idx < currentStageIndex
+                        const isCurrent = idx === currentStageIndex
+                        let displayLabel = stage.label
+                        if (idx === 4) {
+                            if (isSelected) displayLabel = 'Selected'
+                            else if (isRejected) displayLabel = 'Rejected'
+                        }
+                        return (
+                            <div key={stage.key} className="flex items-center gap-3 min-w-0">
+                                <div
+                                    className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 text-xs font-bold border ${
+                                        idx === 4 && isSelected
+                                            ? 'bg-emerald-600 text-white border-emerald-600'
+                                            : idx === 4 && isRejected
+                                                ? 'bg-rose-600 text-white border-rose-600'
+                                                : isPast || isCurrent
+                                                    ? 'bg-[#0B3048] text-[#B9F12F] border-[#0B3048]'
+                                                    : 'bg-[#FAF9F6] text-slate-400 border-slate-200'
+                                    }`}
+                                >
+                                    {isPast && idx < 4 ? '✓' : idx + 1}
+                                </div>
+                                <span
+                                    className={`text-xs truncate ${
+                                        isCurrent
+                                            ? 'font-bold text-[#061D29]'
+                                            : isPast
+                                                ? 'font-medium text-[#0B3048]'
+                                                : 'text-slate-400'
+                                    }`}
+                                >
+                                    {displayLabel}
+                                    {isCurrent ? ' (Current)' : ''}
+                                </span>
+                            </div>
+                        )
+                    })}
+                </div>
+
+                {/* Desktop/Tablet horizontal stepper (sm+) */}
+                <div className="hidden sm:flex items-center justify-between relative">
                     {STAGES.map((stage, idx) => {
                         const Icon = stage.icon
                         const isPast = idx < currentStageIndex

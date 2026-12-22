@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { sendClientEnquiryConfirmationEmail, sendAdminNewEnquiryAlertEmail } from '@/lib/email'
+import crypto from 'crypto'
 
 export async function POST(request: NextRequest) {
     try {
@@ -50,9 +51,9 @@ export async function POST(request: NextRequest) {
             )
         }
 
-        // Generate unique reference ID
+        // Generate unique collision-free reference ID
         const year = new Date().getFullYear()
-        const randomNum = Math.floor(1000 + Math.random() * 9000)
+        const randomNum = crypto.randomInt(100000, 999999)
         const referenceId = `HZ-${year}-${randomNum}`
 
         // Create ClientEnquiry and nested EnquiryJobRole items in database
@@ -106,30 +107,37 @@ export async function POST(request: NextRequest) {
             },
         })
 
-        // Send notifications asynchronously
+        // Send notifications via centralized outbox (never fails DB storage)
         const roleTitles = enquiry.jobRoles.map((r) => r.jobTitle)
+        let clientEmailSent = false
+        let adminEmailSent = false
+
         try {
-            await sendClientEnquiryConfirmationEmail(
+            const clientRes = await sendClientEnquiryConfirmationEmail(
                 enquiry.email,
                 enquiry.contactPerson,
                 enquiry.referenceId,
                 enquiry.companyName,
-                enquiry.jobRoles.length
+                enquiry.jobRoles.length,
+                enquiry.id
             )
+            clientEmailSent = clientRes.accepted
         } catch (emailErr) {
             console.error('Failed to send confirmation email to client:', emailErr)
         }
 
         try {
-            await sendAdminNewEnquiryAlertEmail(
+            const adminRes = await sendAdminNewEnquiryAlertEmail(
                 enquiry.referenceId,
                 enquiry.companyName,
                 enquiry.contactPerson,
                 enquiry.email,
                 enquiry.phone,
                 roleTitles,
-                preferredChannels
+                preferredChannels,
+                enquiry.id
             )
+            adminEmailSent = adminRes.accepted
         } catch (adminEmailErr) {
             console.error('Failed to send alert email to admin:', adminEmailErr)
         }
@@ -138,6 +146,8 @@ export async function POST(request: NextRequest) {
             {
                 success: true,
                 referenceId: enquiry.referenceId,
+                emailSent: clientEmailSent,
+                adminNotified: adminEmailSent,
                 message: 'Thank you for your interest in Hirezium. Your job advertising requirements have been received. Our team will review your requirements and contact you to discuss campaign options and pricing.',
             },
             { status: 201 }

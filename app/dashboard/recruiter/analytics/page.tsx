@@ -35,11 +35,8 @@ export default function AnalyticsPage() {
 
     const fetchAnalytics = async () => {
         try {
-            const token = localStorage.getItem('token')
             const res = await fetch('/api/analytics/placements', {
-                headers: {
-                    Authorization: `Bearer ${token}`,
-                },
+
             })
 
             if (res.ok) {

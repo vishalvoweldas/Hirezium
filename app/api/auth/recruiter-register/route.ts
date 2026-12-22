@@ -3,29 +3,32 @@ import { prisma } from '@/lib/prisma'
 import { hashPassword } from '@/lib/auth'
 import { recruiterRegisterSchema } from '@/lib/validation'
 import { ApprovalStatus, UserRole, InvitationStatus } from '@prisma/client'
+import crypto from 'crypto'
 
 export async function POST(request: NextRequest) {
     try {
         const body = await request.json()
-
-        // Validate input
         const validatedData = recruiterRegisterSchema.parse(body)
+        const rawToken = validatedData.token.trim()
+        const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex')
+        const normalizedEmail = validatedData.email.trim().toLowerCase()
 
-        // Validate invitation token
-        if (!validatedData.token) {
-            return NextResponse.json(
-                { error: 'Recruiter registration is by invitation only. A valid invitation token is required.' },
-                { status: 403 }
-            )
-        }
-
-        const invitation = await prisma.recruiterInvitation.findUnique({
-            where: { token: validatedData.token },
+        const invitation = await prisma.recruiterInvitation.findFirst({
+            where: {
+                OR: [{ tokenHash }, { token: tokenHash }, { token: rawToken }],
+            },
         })
 
         if (!invitation) {
             return NextResponse.json(
                 { error: 'Invalid invitation token. Registration is by invitation only.' },
+                { status: 403 }
+            )
+        }
+
+        if (invitation.status === InvitationStatus.REVOKED) {
+            return NextResponse.json(
+                { error: 'This invitation has been revoked by an administrator.' },
                 { status: 403 }
             )
         }
@@ -44,17 +47,15 @@ export async function POST(request: NextRequest) {
             )
         }
 
-        // Email must match the invited email
-        if (validatedData.email.trim().toLowerCase() !== invitation.email.trim().toLowerCase()) {
+        if (normalizedEmail !== invitation.email.trim().toLowerCase()) {
             return NextResponse.json(
-                { error: `Registration email (${validatedData.email}) must match the invited email (${invitation.email}).` },
+                { error: `Registration email (${normalizedEmail}) must match the invited email (${invitation.email}).` },
                 { status: 400 }
             )
         }
 
-        // Check if user already exists
-        const existingUser = await prisma.user.findUnique({
-            where: { email: validatedData.email.trim().toLowerCase() },
+        const existingUser = await prisma.user.findFirst({
+            where: { email: { equals: normalizedEmail, mode: 'insensitive' } },
         })
 
         if (existingUser) {
@@ -64,37 +65,39 @@ export async function POST(request: NextRequest) {
             )
         }
 
-        // Hash password
         const hashedPassword = await hashPassword(validatedData.password)
 
-        // Create user with recruiter profile (APPROVED directly because admin invited them)
-        const user = await prisma.user.create({
-            data: {
-                email: validatedData.email.trim().toLowerCase(),
-                password: hashedPassword,
-                role: UserRole.RECRUITER,
-                approvalStatus: ApprovalStatus.APPROVED,
-                recruiterProfile: {
-                    create: {
-                        companyName: validatedData.companyName,
-                        companyWebsite: validatedData.companyWebsite || null,
-                        phone: validatedData.phone,
-                        location: validatedData.location,
-                        designation: validatedData.designation,
+        const user = await prisma.$transaction(async (tx) => {
+            const created = await tx.user.create({
+                data: {
+                    email: normalizedEmail,
+                    password: hashedPassword,
+                    role: UserRole.RECRUITER,
+                    approvalStatus: ApprovalStatus.APPROVED,
+                    unsubscribeToken: crypto.randomBytes(24).toString('hex'),
+                    recruiterProfile: {
+                        create: {
+                            companyName: validatedData.companyName.trim(),
+                            companyWebsite: validatedData.companyWebsite || null,
+                            phone: validatedData.phone?.trim() || null,
+                            location: validatedData.location?.trim() || null,
+                            designation: validatedData.designation?.trim() || null,
+                        },
                     },
                 },
-            },
-            include: {
-                recruiterProfile: true,
-            },
-        })
+                include: {
+                    recruiterProfile: true,
+                },
+            })
 
-        // Mark invitation as accepted
-        await prisma.recruiterInvitation.update({
-            where: { id: invitation.id },
-            data: {
-                status: InvitationStatus.ACCEPTED,
-            },
+            await tx.recruiterInvitation.update({
+                where: { id: invitation.id },
+                data: {
+                    status: InvitationStatus.ACCEPTED,
+                },
+            })
+
+            return created
         })
 
         return NextResponse.json(
@@ -114,7 +117,7 @@ export async function POST(request: NextRequest) {
 
         if (error.name === 'ZodError') {
             return NextResponse.json(
-                { error: 'Invalid input', details: error.errors },
+                { error: 'Invalid input', details: error.issues },
                 { status: 400 }
             )
         }

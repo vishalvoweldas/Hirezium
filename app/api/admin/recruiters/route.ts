@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { requireRole, AuthenticatedRequest } from '@/lib/middleware'
 import { UserRole, ApprovalStatus } from '@prisma/client'
+import { sendRecruiterApprovalEmail } from '@/lib/email'
 
 // GET /api/admin/recruiters - List recruiters (Admin only)
 async function getRecruitersHandler(request: AuthenticatedRequest) {
@@ -67,9 +68,17 @@ async function updateRecruiterHandler(request: AuthenticatedRequest) {
             },
         })
 
+        // Notify recruiter via centralized outbox
+        const emailResult = await sendRecruiterApprovalEmail(
+            user.email,
+            approvalStatus as 'APPROVED' | 'REJECTED',
+            user.recruiterProfile?.companyName
+        )
+
         return NextResponse.json({
             message: `Recruiter ${approvalStatus.toLowerCase()} successfully`,
             user,
+            emailSent: emailResult.accepted,
         })
     } catch (error) {
         console.error('Update recruiter error:', error)

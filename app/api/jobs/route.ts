@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { requireRole, requireAuth, AuthenticatedRequest, getTokenFromRequest } from '@/lib/middleware'
 import { verifyToken } from '@/lib/auth'
 import { jobSchema } from '@/lib/validation'
+import { parseJobDeadlineEndOfDay, getEffectiveJobStatus } from '@/lib/job-status'
 import { UserRole } from '@prisma/client'
 
 // GET /api/jobs - List jobs with filters (public)
@@ -26,7 +27,16 @@ export async function GET(request: NextRequest) {
                 where: { recruiterId: payload.userId },
                 include: {
                     recruiter: {
-                        include: { recruiterProfile: true },
+                        select: {
+                            id: true,
+                            recruiterProfile: {
+                                select: {
+                                    companyName: true,
+                                    companyWebsite: true,
+                                    location: true,
+                                },
+                            },
+                        },
                     },
                     _count: { select: { applications: true } },
                 },
@@ -34,7 +44,11 @@ export async function GET(request: NextRequest) {
             })
 
             return NextResponse.json({
-                jobs: recruiterJobs.map(j => ({ ...j, applicantCount: j._count.applications })),
+                jobs: recruiterJobs.map((j) => ({
+                    ...j,
+                    applicantCount: j._count.applications,
+                    effectiveStatus: getEffectiveJobStatus(j),
+                })),
                 pagination: {
                     page: 1,
                     limit: recruiterJobs.length,
@@ -44,26 +58,49 @@ export async function GET(request: NextRequest) {
             })
         }
 
+        const includeInactive = searchParams.get('includeInactive') === 'true'
+        let isAdminRequest = false
+        if (includeInactive) {
+            const token = getTokenFromRequest(request)
+            const payload = token ? verifyToken(token) : null
+            if (payload && payload.role === UserRole.ADMIN) {
+                isAdminRequest = true
+            }
+        }
+
         const keyword = searchParams.get('keyword') || ''
         const location = searchParams.get('location') || ''
         const jobType = searchParams.get('jobType') || ''
         const experience = searchParams.get('experience') || ''
+        const skillsParam = searchParams.get('skills') || ''
+        const sort = searchParams.get('sort') || 'newest'
         const isRemote = searchParams.get('isRemote') === 'true'
         const workMode = searchParams.get('workMode') || ''
-        const page = parseInt(searchParams.get('page') || '1')
-        const limit = parseInt(searchParams.get('limit') || '10')
+        const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10))
+        const maxLimit = isAdminRequest ? 1000 : 50
+        const limit = Math.min(maxLimit, Math.max(1, parseInt(searchParams.get('limit') || '12', 10)))
 
         const skip = (page - 1) * limit
+        const now = new Date()
 
-        // Build filter conditions
-        const where: any = {
-            isActive: true,
-        }
+        // Build filter conditions: public listings strictly hide closed, archived, and deadline-expired jobs
+        const where: any = isAdminRequest
+            ? {}
+            : {
+                isActive: true,
+                archivedAt: null,
+                OR: [{ deadline: null }, { deadline: { gte: now } }],
+            }
 
         if (keyword) {
-            where.OR = [
-                { title: { contains: keyword, mode: 'insensitive' } },
-                { description: { contains: keyword, mode: 'insensitive' } },
+            where.AND = [
+                ...(where.AND || []),
+                {
+                    OR: [
+                        { title: { contains: keyword, mode: 'insensitive' } },
+                        { description: { contains: keyword, mode: 'insensitive' } },
+                    ],
+                },
             ]
         }
 
@@ -79,6 +116,13 @@ export async function GET(request: NextRequest) {
             where.experience = { contains: experience, mode: 'insensitive' }
         }
 
+        if (skillsParam) {
+            const skillList = skillsParam.split(',').map((s) => s.trim()).filter(Boolean)
+            if (skillList.length > 0) {
+                where.skills = { hasSome: skillList }
+            }
+        }
+
         if (isRemote) {
             where.workMode = 'REMOTE'
         }
@@ -87,21 +131,30 @@ export async function GET(request: NextRequest) {
             where.workMode = workMode
         }
 
+        const orderBy = sort === 'oldest' ? { createdAt: 'asc' as const } : { createdAt: 'desc' as const }
+
         // Fetch jobs
         const [jobs, total] = await Promise.all([
             prisma.job.findMany({
                 where,
                 include: {
                     recruiter: {
-                        include: {
-                            recruiterProfile: true,
+                        select: {
+                            id: true,
+                            recruiterProfile: {
+                                select: {
+                                    companyName: true,
+                                    companyWebsite: true,
+                                    location: true,
+                                },
+                            },
                         },
                     },
                     _count: {
                         select: { applications: true },
                     },
                 },
-                orderBy: { createdAt: 'desc' },
+                orderBy,
                 skip,
                 take: limit,
             }),
@@ -112,6 +165,7 @@ export async function GET(request: NextRequest) {
             jobs: jobs.map(job => ({
                 ...job,
                 applicantCount: job._count.applications,
+                effectiveStatus: getEffectiveJobStatus(job, now),
             })),
             pagination: {
                 page,
@@ -143,9 +197,11 @@ async function createJobHandler(request: AuthenticatedRequest) {
             recruiterId: request.user!.userId,
         }
 
-        // Handle deadline conversion
+        // Handle deadline conversion (end-of-day UTC so selected date stays open all day)
         if (validatedData.deadline && validatedData.deadline.trim() !== '') {
-            jobData.deadline = new Date(validatedData.deadline)
+            const parsedDeadline = parseJobDeadlineEndOfDay(validatedData.deadline)
+            if (parsedDeadline) jobData.deadline = parsedDeadline
+            else delete jobData.deadline
         } else {
             delete jobData.deadline // Remove if empty
         }
@@ -155,8 +211,15 @@ async function createJobHandler(request: AuthenticatedRequest) {
             data: jobData,
             include: {
                 recruiter: {
-                    include: {
-                        recruiterProfile: true,
+                    select: {
+                        id: true,
+                        recruiterProfile: {
+                            select: {
+                                companyName: true,
+                                companyWebsite: true,
+                                location: true,
+                            },
+                        },
                     },
                 },
             },
@@ -178,19 +241,16 @@ async function createJobHandler(request: AuthenticatedRequest) {
         })
 
         if (error.name === 'ZodError') {
-            console.error('Zod validation errors:', error.errors)
+            console.error('Zod validation errors:', error.issues)
             return NextResponse.json(
-                { error: 'Invalid input', details: error.errors },
+                { error: 'Invalid input', details: error.issues },
                 { status: 400 }
             )
         }
 
-        // Return more detailed error for debugging
         return NextResponse.json(
             {
                 error: 'Failed to create job',
-                details: error.message,
-                name: error.name,
             },
             { status: 500 }
         )

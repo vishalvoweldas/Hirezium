@@ -92,15 +92,12 @@ export default function EnhancedApplicationModal({
 
         setUploading(true)
         try {
-            const token = localStorage.getItem('token')
             const uploadFormData = new FormData()
             uploadFormData.append('file', resumeFile)
 
             const res = await fetch('/api/upload/resume', {
                 method: 'POST',
-                headers: {
-                    Authorization: `Bearer ${token}`,
-                },
+
                 body: uploadFormData,
             })
 
@@ -122,14 +119,12 @@ export default function EnhancedApplicationModal({
 
     const updateProfile = async (resumeUrl?: string, resumePublicId?: string) => {
         try {
-            const token = localStorage.getItem('token')
             const skills = skillsString.split(',').map(s => s.trim()).filter(s => s !== '')
 
             const res = await fetch('/api/profile/update', {
                 method: 'PUT',
                 headers: {
                     'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
                 },
                 body: JSON.stringify({
                     firstName,
@@ -198,9 +193,9 @@ export default function EnhancedApplicationModal({
             // Check if profile needs updating (simplified: always update if we have new values)
             await updateProfile(finalResumeUrl, finalResumePublicId)
 
-            // Capture UTM source from URL if present
+            // Capture explicit UTM params from URL if present; leave undefined so server stays authoritative
             const searchParams = new URLSearchParams(window.location.search)
-            const utmSource = searchParams.get('utm_source') || searchParams.get('source') || 'Direct Portal'
+            const utmSource = searchParams.get('utm_source') || searchParams.get('source') || undefined
 
             await onSubmit({
                 coverLetter,

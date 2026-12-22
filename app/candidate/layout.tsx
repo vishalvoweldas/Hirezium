@@ -17,15 +17,9 @@ export default function CandidateLayout({
     }, [])
 
     const checkAuth = async () => {
-        const token = localStorage.getItem('token')
-        if (!token) {
-            router.push('/auth/login')
-            return
-        }
-
         try {
             const res = await fetch('/api/auth/me', {
-                headers: { Authorization: `Bearer ${token}` },
+
             })
 
             if (!res.ok) {
@@ -50,16 +44,16 @@ export default function CandidateLayout({
     }
 
     return (
-        <div className="min-h-screen bg-gray-50">
-            {/* Desktop Navbar */}
+        <div className="min-h-screen bg-[#FAF9F6] overflow-x-clip">
+            {/* Desktop & Tablet Header */}
             <CandidateNavbar />
 
             {/* Main Content */}
-            <main className="pb-20 md:pb-0">
+            <main className="pb-24 lg:pb-8">
                 {children}
             </main>
 
-            {/* Mobile Bottom Navigation */}
+            {/* Mobile & Tablet Bottom Navigation */}
             <CandidateMobileNav />
         </div>
     )

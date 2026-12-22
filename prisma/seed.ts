@@ -4,11 +4,19 @@ import bcrypt from "bcryptjs";
 const prisma = new PrismaClient();
 
 async function main() {
-  console.log("🌱 Starting database seed...");
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("Refusing to run development seed script in production environment.");
+  }
 
-  // Create Admin User
+  console.log("🌱 Starting development database seed...");
+
+  // Create Admin User (never use a hardcoded fallback password)
   const adminEmail = process.env.ADMIN_EMAIL || "admin@hirezium.com";
-  const adminPasswordHash = await bcrypt.hash(process.env.ADMIN_PASSWORD || "admin123", 10);
+  const adminPassword = process.env.ADMIN_PASSWORD;
+  if (!adminPassword || adminPassword.length < 15) {
+    throw new Error("ADMIN_PASSWORD env var (min 15 chars) is required to run seed.ts.");
+  }
+  const adminPasswordHash = await bcrypt.hash(adminPassword, 10);
   const admin = await prisma.user.upsert({
     where: { email: adminEmail },
     update: {},

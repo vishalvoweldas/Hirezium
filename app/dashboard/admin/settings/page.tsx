@@ -39,13 +39,11 @@ export default function AdminSettingsPage() {
             return
         }
 
-        const token = localStorage.getItem('token')
         try {
             const res = await fetch('/api/admin/profile/update', {
                 method: 'PUT',
                 headers: {
                     'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
                 },
                 body: JSON.stringify({
                     email,

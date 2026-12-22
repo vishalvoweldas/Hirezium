@@ -12,7 +12,8 @@ import { BrandLogo } from '@/components/BrandLogo'
 function LoginForm() {
     const router = useRouter()
     const searchParams = useSearchParams()
-    const redirectTo = searchParams.get('redirect')
+    const rawRedirect = searchParams.get('redirect')
+    const redirectTo = rawRedirect && rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') ? rawRedirect : null
 
     const [formData, setFormData] = useState({
         email: '',
@@ -40,8 +41,16 @@ function LoginForm() {
                 throw new Error(data.error || 'Login failed')
             }
 
-            // Store token in localStorage
-            localStorage.setItem('token', data.token)
+            // Privileged MFA flow: server issued short-lived HttpOnly challenge cookie, NOT a session JWT.
+            if (data.mfaRequired) {
+                const mode = data.enrollmentRequired ? 'enroll' : 'verify'
+                const nextQuery = redirectTo ? `&redirect=${encodeURIComponent(redirectTo)}` : ''
+                router.push(`/auth/mfa?mode=${mode}${nextQuery}`)
+                return
+            }
+
+            // Auth token is stored strictly in an HttpOnly cookie set by the server.
+            // Store only non-sensitive display metadata in localStorage.
             localStorage.setItem('user', JSON.stringify(data.user))
 
             // Honor redirect parameter if it exists
@@ -95,7 +104,7 @@ function LoginForm() {
                             Login
                         </Button>
                     </Link>
-                    <Link href="/auth/signup">
+                    <Link href={redirectTo ? `/auth/signup?redirect=${encodeURIComponent(redirectTo)}` : '/auth/signup'}>
                         <Button size="sm" className="h-8 px-4 text-xs font-bold rounded-full bg-[#B9F12F] text-[#0B3048] hover:bg-[#CCFF33]">
                             Sign Up
                         </Button>
@@ -264,7 +273,7 @@ function LoginForm() {
                             {/* Sign Up Footer */}
                             <p className="text-center text-xs text-[#536775] pt-2">
                                 Don&apos;t have an account?{' '}
-                                <Link href="/auth/signup" className="font-bold text-[#0B3048] hover:underline">
+                                <Link href={redirectTo ? `/auth/signup?redirect=${encodeURIComponent(redirectTo)}` : '/auth/signup'} className="font-bold text-[#0B3048] hover:underline">
                                     Sign up
                                 </Link>
                             </p>

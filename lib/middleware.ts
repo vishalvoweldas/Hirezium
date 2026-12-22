@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { verifyToken, JWTPayload } from './auth'
 import { UserRole } from '@prisma/client'
+import { prisma } from './prisma'
 
 export interface AuthenticatedRequest extends NextRequest {
     user?: JWTPayload
@@ -46,8 +47,33 @@ export function requireAuth(
             )
         }
 
+        // Legacy tokens issued before tokenVersion enforcement are rejected cleanly
+        // so users reauthenticate and receive a revocable token.
+        if (typeof payload.tokenVersion !== 'number' || !Number.isInteger(payload.tokenVersion)) {
+            return NextResponse.json(
+                { error: 'Unauthorized - Session expired, please log in again' },
+                { status: 401 }
+            )
+        }
+
+        const dbUser = await prisma.user.findUnique({
+            where: { id: payload.userId },
+            select: { tokenVersion: true },
+        })
+        if (!dbUser || dbUser.tokenVersion !== payload.tokenVersion) {
+            return NextResponse.json(
+                { error: 'Unauthorized - Session expired, please log in again' },
+                { status: 401 }
+            )
+        }
+
         const authRequest = request as AuthenticatedRequest
-        authRequest.user = payload
+        authRequest.user = {
+            userId: payload.userId,
+            email: payload.email,
+            role: payload.role,
+            tokenVersion: payload.tokenVersion,
+        }
 
         return handler(authRequest, context)
     }

@@ -1,5 +1,8 @@
 import type { Metadata } from "next"
 import "./globals.css"
+import { ToastProvider } from "@/components/shared/ToastProvider"
+import { MotionProvider } from "@/components/motion/MotionProvider"
+import { SessionAuthProvider } from "@/components/SessionAuthProvider"
 
 const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://hirezium.com'
 
@@ -45,8 +48,12 @@ export default function RootLayout({
 }>) {
     return (
         <html lang="en">
-            <body className="font-sans antialiased bg-[#FAF9F6] text-[#0B2536]">
-                {children}
+            <body className="font-sans antialiased bg-[#FAF9F6] text-[#0B2536] overflow-x-hidden">
+                <SessionAuthProvider>
+                    <MotionProvider>
+                        <ToastProvider>{children}</ToastProvider>
+                    </MotionProvider>
+                </SessionAuthProvider>
             </body>
         </html>
     )

@@ -1,8 +1,9 @@
 import { z } from 'zod'
+import { newPasswordSchema } from './password-policy'
 
 export const signupSchema = z.object({
     email: z.string().email('Invalid email address'),
-    password: z.string().min(6, 'Password must be at least 6 characters'),
+    password: newPasswordSchema,
     firstName: z.string().min(1, 'First name is required'),
     lastName: z.string().min(1, 'Last name is required'),
     phone: z.string().optional(),
@@ -22,7 +23,7 @@ export const inviteRecruiterSchema = z.object({
 export const recruiterRegisterSchema = z.object({
     token: z.string().min(1, 'Invitation token is required'),
     email: z.string().email('Invalid email address'),
-    password: z.string().min(6, 'Password must be at least 6 characters'),
+    password: newPasswordSchema,
     companyName: z.string().min(2, 'Company name is required'),
     companyWebsite: z.string().url('Invalid website URL').optional().or(z.literal('')),
     phone: z.string().optional(),
@@ -44,6 +45,7 @@ export const jobSchema = z.object({
     stages: z.number().int().min(1).max(10).default(1),
     deadline: z.string().optional(),
     isActive: z.boolean().optional(),
+    archivedAt: z.string().nullable().optional(),
 })
 
 export const applicationSchema = z.object({

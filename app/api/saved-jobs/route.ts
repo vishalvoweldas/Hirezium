@@ -12,8 +12,15 @@ async function getSavedJobsHandler(request: AuthenticatedRequest) {
                 job: {
                     include: {
                         recruiter: {
-                            include: {
-                                recruiterProfile: true,
+                            select: {
+                                id: true,
+                                recruiterProfile: {
+                                    select: {
+                                        companyName: true,
+                                        companyWebsite: true,
+                                        location: true,
+                                    },
+                                },
                             },
                         },
                         _count: {

@@ -51,6 +51,9 @@ async function getApplicationHandler(
                 statusHistory: {
                     orderBy: { createdAt: 'asc' },
                 },
+                interviews: {
+                    orderBy: { interviewDate: 'asc' },
+                },
             },
         })
 
@@ -96,12 +99,18 @@ async function updateApplicationHandler(
         }
 
         const body = await request.json()
-        const { status, notes } = body
+        const { status, notes, sendUpdateEmail } = body
 
         // Check if application exists
         const application = await prisma.application.findUnique({
             where: { id },
-            include: { job: true },
+            include: {
+                job: {
+                    include: {
+                        recruiter: { include: { recruiterProfile: true } },
+                    },
+                },
+            },
         })
 
         if (!application) {
@@ -165,24 +174,34 @@ async function updateApplicationHandler(
                 statusHistory: {
                     orderBy: { createdAt: 'asc' },
                 },
+                interviews: {
+                    orderBy: { interviewDate: 'asc' },
+                },
             },
         })
 
         // Record status history entry if status changed or notes provided
+        const companyName = updatedApplication.job.recruiter.recruiterProfile?.companyName || 'Recruitment Team'
+        const actorDisplay = request.user.role === UserRole.ADMIN
+            ? 'Hirezium Admin'
+            : `${companyName} Recruitment Team`
+
+        let historyEntryId: string | null = null
         if (statusChanged || (notes !== undefined && String(notes).trim() !== '')) {
             try {
                 const effectiveStatus = (targetStatus || application.status) as ApplicationStatus
                 const effectiveStage = getStageLabel(effectiveStatus)
 
-                await prisma.applicationStatusHistory.create({
+                const hist = await prisma.applicationStatusHistory.create({
                     data: {
                         applicationId: id,
                         status: effectiveStatus,
                         stageName: effectiveStage,
                         notes: notes ? String(notes).trim() : `Status progressed to ${effectiveStage}`,
-                        changedBy: request.user.email || (request.user.role === UserRole.ADMIN ? 'Admin' : 'Recruiter'),
+                        changedBy: actorDisplay,
                     },
                 })
+                historyEntryId = hist.id
             } catch (histErr) {
                 console.error('Failed to record status history:', histErr)
             }
@@ -244,56 +263,56 @@ async function updateApplicationHandler(
             }
         }
 
-        // Send email notification asynchronously if status changed
-        if (statusChanged && targetStatus) {
-            try {
-                const {
-                    sendStageProgressionEmail,
-                    sendRejectionEmail,
-                    sendSelectionEmail,
-                } = await import('@/lib/email')
+        // Send email notification via centralized outbox when status changed, or when recruiter explicitly requests sendUpdateEmail
+        const shouldSendEmail =
+            (statusChanged && targetStatus && targetStatus !== ApplicationStatus.NEW) ||
+            (!statusChanged && Boolean(sendUpdateEmail) && notes !== undefined && String(notes).trim() !== '')
 
+        let emailResult: { accepted: boolean; status: string; notificationId: string } | null = null
+
+        if (shouldSendEmail) {
+            try {
+                const { sendApplicationStatusEmail } = await import('@/lib/email')
                 const candidateName = updatedApplication.candidate.candidateProfile
-                    ? `${updatedApplication.candidate.candidateProfile.firstName} ${updatedApplication.candidate.candidateProfile.lastName}`.trim()
+                    ? `${updatedApplication.candidate.candidateProfile.firstName || ''} ${updatedApplication.candidate.candidateProfile.lastName || ''}`.trim() || 'Candidate'
                     : 'Candidate'
                 const candidateEmail = updatedApplication.candidate.email
                 const jobTitle = updatedApplication.job.title
+                const effectiveStatus = (targetStatus || updatedApplication.status) as ApplicationStatus
+                const stageNumber = effectiveStatus.startsWith('STAGE_')
+                    ? parseInt(effectiveStatus.replace('STAGE_', ''), 10)
+                    : updatedApplication.currentStage
 
-                if (targetStatus === 'REJECTED') {
-                    await sendRejectionEmail(
-                        candidateEmail,
-                        candidateName,
-                        jobTitle,
-                        updatedApplication.currentStage
-                    )
-                } else if (targetStatus === 'SELECTED') {
-                    await sendSelectionEmail(candidateEmail, candidateName, jobTitle)
-                } else if (targetStatus === 'INTERVIEW') {
-                    await sendStageProgressionEmail(
-                        candidateEmail,
-                        candidateName,
-                        jobTitle,
-                        4,
-                        5
-                    )
-                } else if (targetStatus.startsWith('STAGE_')) {
-                    const stageNumber = parseInt(targetStatus.replace('STAGE_', ''))
-                    await sendStageProgressionEmail(
-                        candidateEmail,
-                        candidateName,
-                        jobTitle,
-                        stageNumber,
-                        updatedApplication.job.stages
-                    )
+                const idempotencyKey = statusChanged
+                    ? `app-status:${id}:${effectiveStatus}:${historyEntryId || updatedApplication.updatedAt.toISOString()}`
+                    : `app-note:${id}:${historyEntryId || Date.now()}`
+
+                const res = await sendApplicationStatusEmail({
+                    to: candidateEmail,
+                    candidateName,
+                    jobTitle,
+                    companyName,
+                    status: effectiveStatus,
+                    currentStage: stageNumber,
+                    totalStages: updatedApplication.job.stages,
+                    notes: notes ? String(notes).trim() : null,
+                    applicationId: id,
+                    idempotencyKey,
+                })
+                emailResult = {
+                    accepted: res.accepted,
+                    status: res.status,
+                    notificationId: res.notificationId,
                 }
             } catch (emailError) {
-                console.error('Failed to send status update email:', emailError)
+                console.error('Failed to queue/send status update email:', emailError)
             }
         }
 
         return NextResponse.json({
             message: 'Application updated successfully',
             application: updatedApplication,
+            emailResult,
             success: true,
         })
     } catch (error: any) {

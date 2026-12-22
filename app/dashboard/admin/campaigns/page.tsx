@@ -90,14 +90,13 @@ export default function AdminCampaignsPage() {
 
     const fetchDashboardData = async () => {
         setLoading(true)
-        const token = localStorage.getItem('token')
         try {
             const [enquiriesRes, campaignsRes] = await Promise.all([
                 fetch('/api/admin/enquiries', {
-                    headers: { Authorization: `Bearer ${token}` },
+
                 }),
                 fetch('/api/admin/campaigns', {
-                    headers: { Authorization: `Bearer ${token}` },
+
                 }),
             ])
 
@@ -116,13 +115,11 @@ export default function AdminCampaignsPage() {
     }
 
     const handleUpdateEnquiryStatus = async (id: string, newStatus: string) => {
-        const token = localStorage.getItem('token')
         try {
             const res = await fetch('/api/admin/enquiries', {
                 method: 'PUT',
                 headers: {
                     'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
                 },
                 body: JSON.stringify({ id, status: newStatus }),
             })
@@ -137,14 +134,12 @@ export default function AdminCampaignsPage() {
     const handleCreateCampaignSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
         setCreatingCampaign(true)
-        const token = localStorage.getItem('token')
 
         try {
             const res = await fetch('/api/admin/campaigns', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
                 },
                 body: JSON.stringify(campaignForm),
             })
@@ -188,7 +183,6 @@ export default function AdminCampaignsPage() {
 
     const handlePreviewApplicants = async () => {
         setLoadingPreview(true)
-        const token = localStorage.getItem('token')
         const params = new URLSearchParams()
         if (selectedReportCampaign) params.append('campaignId', selectedReportCampaign)
         if (selectedReportJob) params.append('jobId', selectedReportJob)
@@ -197,7 +191,7 @@ export default function AdminCampaignsPage() {
 
         try {
             const res = await fetch(`/api/admin/reports/preview?${params.toString()}`, {
-                headers: { Authorization: `Bearer ${token}` },
+
             })
             const data = await res.json()
             setPreviewApplicants(data.applicants || [])
@@ -210,14 +204,12 @@ export default function AdminCampaignsPage() {
 
     const handleDownloadExcelReport = async () => {
         setDownloadingReport(true)
-        const token = localStorage.getItem('token')
 
         try {
             const res = await fetch('/api/admin/reports/export', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
                 },
                 body: JSON.stringify({
                     campaignId: selectedReportCampaign || undefined,
@@ -249,13 +241,11 @@ export default function AdminCampaignsPage() {
     }
 
     const handleToggleReportDelivered = async (campaignId: string, currentStatus: boolean) => {
-        const token = localStorage.getItem('token')
         try {
             await fetch('/api/admin/campaigns', {
                 method: 'PUT',
                 headers: {
                     'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
                 },
                 body: JSON.stringify({
                     id: campaignId,

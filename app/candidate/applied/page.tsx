@@ -21,10 +21,9 @@ export default function CandidateAppliedJobsPage() {
     }, [])
 
     const fetchApplications = async () => {
-        const token = localStorage.getItem('token')
         try {
             const res = await fetch('/api/applications', {
-                headers: { Authorization: `Bearer ${token}` },
+
             })
             const data = await res.json()
             setApplications(data.applications || [])
@@ -123,22 +122,43 @@ export default function CandidateAppliedJobsPage() {
                                             />
                                         </div>
 
+                                        {/* Scheduled Interviews */}
+                                        {Array.isArray(app.interviews) && app.interviews.length > 0 && (
+                                            <div className="space-y-2 pt-2 border-t border-gray-100">
+                                                <span className="text-xs font-semibold text-[#0B3048] block">Interview Schedule</span>
+                                                {app.interviews.map((iv: any) => (
+                                                    <div key={iv.id} className="p-2.5 rounded-lg bg-[#FAF9F6] border border-slate-200 text-xs space-y-1">
+                                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                                            <span className="font-semibold text-[#061D29]">{iv.roundName} ({iv.mode})</span>
+                                                            <Badge variant="outline" className="text-[10px]">{iv.status}</Badge>
+                                                        </div>
+                                                        <p className="text-slate-600">
+                                                            {new Date(iv.interviewDate).toLocaleDateString()} • {iv.startTime}–{iv.endTime} ({iv.timeZone})
+                                                        </p>
+                                                        {iv.meetingLinkOrLocation && (
+                                                            <p className="text-[#0B3048] break-all">{iv.meetingLinkOrLocation}</p>
+                                                        )}
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
+
                                         <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-gray-100">
                                             <span className="text-xs text-secondary-dark">
                                                 Updated {formatRelativeTime(app.updatedAt || app.appliedAt)}
                                             </span>
-                                            <div className="flex items-center gap-2">
+                                            <div className="flex flex-wrap items-center gap-2">
                                                 <Button
                                                     variant="outline"
                                                     size="sm"
                                                     onClick={() => openHistory(app)}
-                                                    className="gap-1.5 h-8 text-xs font-semibold text-[#124A59] border-teal-200 bg-teal-50 hover:bg-teal-100"
+                                                    className="gap-1.5 min-h-[40px] text-xs font-semibold text-[#0B3048] border-slate-200 bg-slate-50 hover:bg-slate-100"
                                                 >
                                                     <Clock className="w-3.5 h-3.5" />
                                                     View History & Timeline
                                                 </Button>
-                                                <Link href={`/jobs/${app.job.id}`}>
-                                                    <Button variant="outline" size="sm" className="h-8 text-xs">
+                                                <Link href={`/jobs/${app.job.id}?from=/candidate/applied`}>
+                                                    <Button variant="outline" size="sm" className="min-h-[40px] text-xs">
                                                         View Job
                                                     </Button>
                                                 </Link>

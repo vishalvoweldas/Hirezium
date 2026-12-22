@@ -12,7 +12,8 @@ import { BrandLogo } from '@/components/BrandLogo'
 function SignupForm() {
     const router = useRouter()
     const searchParams = useSearchParams()
-    const redirectTo = searchParams.get('redirect')
+    const rawRedirect = searchParams.get('redirect')
+    const redirectTo = rawRedirect && rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') ? rawRedirect : null
 
     const [formData, setFormData] = useState({
         email: '',
@@ -82,7 +83,7 @@ function SignupForm() {
                 </div>
 
                 <div className="flex items-center gap-3">
-                    <Link href="/auth/login">
+                    <Link href={redirectTo ? `/auth/login?redirect=${encodeURIComponent(redirectTo)}` : '/auth/login'}>
                         <Button size="sm" className="h-8 px-4 text-xs font-bold rounded-full bg-white/10 text-white hover:bg-white/20 border border-white/20">
                             Login
                         </Button>
@@ -308,7 +309,7 @@ function SignupForm() {
                             {/* Login Footer */}
                             <p className="text-center text-xs text-[#536775]">
                                 Already have an account?{' '}
-                                <Link href="/auth/login" className="font-bold text-[#0B3048] hover:underline">
+                                <Link href={redirectTo ? `/auth/login?redirect=${encodeURIComponent(redirectTo)}` : '/auth/login'} className="font-bold text-[#0B3048] hover:underline">
                                     Login
                                 </Link>
                             </p>

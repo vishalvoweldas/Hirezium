@@ -67,8 +67,8 @@ export default function ForgotPasswordPage() {
             {/* Main Auth Split Card Container */}
             <main className="relative z-10 w-full max-w-4xl mx-auto px-4 py-8 flex items-center justify-center">
                 <div className="w-full bg-[#0B3048]/80 backdrop-blur-xl border border-white/15 rounded-3xl p-3 sm:p-4 shadow-2xl shadow-black/40 grid grid-cols-1 md:grid-cols-2 overflow-hidden gap-3">
-                    {/* Left Column: Dark Glass Illustration Panel */}
-                    <div className="relative rounded-2xl bg-gradient-to-br from-[#082733]/90 via-[#0B3048]/80 to-[#061D29]/90 border border-white/10 p-8 flex flex-col justify-between overflow-hidden min-h-[360px] md:min-h-[440px]">
+                    {/* Left Column: Dark Glass Illustration Panel (hidden on mobile to prioritize form) */}
+                    <div className="hidden md:flex relative rounded-2xl bg-gradient-to-br from-[#082733]/90 via-[#0B3048]/80 to-[#061D29]/90 border border-white/10 p-8 flex-col justify-between overflow-hidden min-h-[440px]">
                         {/* Glow trails */}
                         <div className="absolute -top-16 -right-16 w-48 h-48 bg-[#B9F12F]/15 rounded-full blur-2xl pointer-events-none" />
                         <div className="absolute -bottom-16 -left-16 w-48 h-48 bg-[#247B83]/30 rounded-full blur-2xl pointer-events-none" />

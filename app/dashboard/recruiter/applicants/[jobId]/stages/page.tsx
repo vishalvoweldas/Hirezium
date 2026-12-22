@@ -56,18 +56,17 @@ export default function JobStagesPage() {
 
     const fetchJobAndStages = async () => {
         try {
-            const token = localStorage.getItem('token')
 
             // Fetch job details
             const jobRes = await fetch(`/api/jobs/${params.jobId}`, {
-                headers: { Authorization: `Bearer ${token}` },
+
             })
             const jobData = await jobRes.json()
             setJob(jobData)
 
             // Fetch stage breakdown
             const stagesRes = await fetch(`/api/jobs/${params.jobId}/stages`, {
-                headers: { Authorization: `Bearer ${token}` },
+
             })
             const stagesData = await stagesRes.json()
             setStageData(stagesData)
@@ -80,9 +79,8 @@ export default function JobStagesPage() {
 
     const fetchApplications = async () => {
         try {
-            const token = localStorage.getItem('token')
             const res = await fetch(`/api/applications?jobId=${params.jobId}`, {
-                headers: { Authorization: `Bearer ${token}` },
+
             })
             const data = await res.json()
             setApplications(data.applications || [])

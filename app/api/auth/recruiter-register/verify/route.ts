@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { InvitationStatus } from '@prisma/client'
+import crypto from 'crypto'
 
 // GET /api/auth/recruiter-register/verify?token=... - Verify invitation token
 export async function GET(request: NextRequest) {
     try {
         const { searchParams } = new URL(request.url)
-        const token = searchParams.get('token')
+        const token = searchParams.get('token')?.trim()
 
         if (!token) {
             return NextResponse.json(
@@ -15,14 +16,25 @@ export async function GET(request: NextRequest) {
             )
         }
 
-        const invitation = await prisma.recruiterInvitation.findUnique({
-            where: { token },
+        const tokenHash = crypto.createHash('sha256').update(token).digest('hex')
+
+        const invitation = await prisma.recruiterInvitation.findFirst({
+            where: {
+                OR: [{ tokenHash }, { token: tokenHash }, { token }],
+            },
         })
 
         if (!invitation) {
             return NextResponse.json(
                 { valid: false, error: 'Invalid invitation token' },
                 { status: 404 }
+            )
+        }
+
+        if (invitation.status === InvitationStatus.REVOKED) {
+            return NextResponse.json(
+                { valid: false, error: 'This invitation has been revoked by the administrator' },
+                { status: 400 }
             )
         }
 

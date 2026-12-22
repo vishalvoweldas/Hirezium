@@ -63,8 +63,29 @@ export function filterApplicantData(
     })
 }
 
+/**
+ * Neutralizes spreadsheet formula injection (CSV/Excel Injection: CWE-1236)
+ * by prefixing untrusted strings beginning with =, +, -, @, tab, or CR.
+ */
+export function sanitizeSpreadsheetCell(value: unknown): unknown {
+    if (typeof value !== 'string') return value
+    if (/^[=+\-@\t\r]/.test(value)) {
+        return `'${value}`
+    }
+    return value
+}
+
+export function sanitizeSpreadsheetRow(row: Record<string, any>): Record<string, any> {
+    const clean: Record<string, any> = {}
+    for (const [key, val] of Object.entries(row)) {
+        clean[key] = sanitizeSpreadsheetCell(val)
+    }
+    return clean
+}
+
 export function generateExcel(data: any[]): Buffer {
-    const worksheet = XLSX.utils.json_to_sheet(data)
+    const safeData = data.map((row) => sanitizeSpreadsheetRow(row))
+    const worksheet = XLSX.utils.json_to_sheet(safeData)
     const workbook = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(workbook, worksheet, 'Applicants')
 

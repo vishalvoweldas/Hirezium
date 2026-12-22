@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { LogOut, Menu, X, ArrowUpRight } from 'lucide-react'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { BrandLogo } from '@/components/BrandLogo'
 
 interface NavbarProps {
@@ -17,8 +17,26 @@ export function Navbar({ userRole, userName }: NavbarProps) {
     const pathname = usePathname()
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
-    const handleLogout = () => {
-        localStorage.removeItem('token')
+    // Close mobile/tablet menu on Escape key and route change
+    useEffect(() => {
+        setMobileMenuOpen(false)
+    }, [pathname])
+
+    useEffect(() => {
+        if (!mobileMenuOpen) return
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') setMobileMenuOpen(false)
+        }
+        window.addEventListener('keydown', onKey)
+        return () => window.removeEventListener('keydown', onKey)
+    }, [mobileMenuOpen])
+
+    const handleLogout = async () => {
+        try {
+            await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' })
+        } catch {
+            // Proceed to client cleanup even on network failure
+        }
         localStorage.removeItem('user')
         router.push('/')
     }
@@ -143,17 +161,18 @@ export function Navbar({ userRole, userName }: NavbarProps) {
                         </Link>
                         <button
                             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                            className="p-1.5 rounded-full text-white hover:bg-white/10 focus:outline-none"
+                            className="p-2 rounded-full text-white hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B9F12F] min-w-[40px] min-h-[40px] flex items-center justify-center"
                             aria-label="Toggle navigation"
+                            aria-expanded={mobileMenuOpen}
                         >
                             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
                         </button>
                     </div>
                 </div>
 
-                {/* Mobile Navigation Dropdown */}
+                {/* Mobile & Tablet Navigation Dropdown (must match lg:hidden button breakpoint!) */}
                 {mobileMenuOpen && (
-                    <div className="md:hidden pt-4 pb-2 border-t border-white/10 mt-3 space-y-2">
+                    <div className="lg:hidden pt-4 pb-2 border-t border-white/10 mt-3 space-y-2">
                         {navItems.map((item) => (
                             <Link
                                 key={item.href}

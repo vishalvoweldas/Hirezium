@@ -18,15 +18,9 @@ export default function PlacementManagementPage() {
     }, [])
 
     const checkAuth = async () => {
-        const token = localStorage.getItem('token')
-        if (!token) {
-            router.push('/auth/login')
-            return
-        }
-
         try {
             const res = await fetch('/api/auth/me', {
-                headers: { Authorization: `Bearer ${token}` }
+
             })
 
             if (res.ok) {

@@ -28,10 +28,9 @@ export default function ManageCandidatesPage() {
     }, [])
 
     const fetchCandidates = async () => {
-        const token = localStorage.getItem('token')
         try {
             const res = await fetch('/api/admin/candidates', {
-                headers: { Authorization: `Bearer ${token}` },
+
             })
             const data = await res.json()
             setCandidates(data.candidates || [])
@@ -64,7 +63,6 @@ export default function ManageCandidatesPage() {
         }
 
         setExporting(true)
-        const token = localStorage.getItem('token')
         const candidateIds = filteredCandidates.map(c => c.id)
 
         try {
@@ -72,7 +70,6 @@ export default function ManageCandidatesPage() {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
                 },
                 body: JSON.stringify({
                     candidateIds,

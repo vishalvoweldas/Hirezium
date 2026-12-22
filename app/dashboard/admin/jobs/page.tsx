@@ -30,6 +30,9 @@ import {
     CheckCircle2,
     X,
     Filter,
+    XCircle,
+    Archive,
+    RotateCcw,
 } from 'lucide-react'
 
 interface JobItem {
@@ -44,6 +47,8 @@ interface JobItem {
     salary?: string | null
     isActive: boolean
     deadline?: string | null
+    archivedAt?: string | null
+    effectiveStatus?: 'ACTIVE' | 'CLOSED' | 'CLOSED_DEADLINE' | 'ARCHIVED'
     companyName?: string | null
     companyLogo?: string | null
     createdAt: string
@@ -58,7 +63,7 @@ export default function AdminJobsPage() {
     const [loading, setLoading] = useState(true)
     const [searchQuery, setSearchQuery] = useState('')
     const [selectedJobId, setSelectedJobId] = useState<string>('ALL')
-    const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'CLOSED'>('ALL')
+    const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'CLOSED' | 'CLOSED_DEADLINE' | 'ARCHIVED'>('ALL')
 
     // Edit modal state
     const [editingJob, setEditingJob] = useState<JobItem | null>(null)
@@ -83,10 +88,9 @@ export default function AdminJobsPage() {
     }, [])
 
     const fetchJobs = async () => {
-        const token = localStorage.getItem('token')
         try {
-            const res = await fetch('/api/jobs?limit=1000', {
-                headers: { Authorization: `Bearer ${token}` },
+            const res = await fetch('/api/jobs?includeInactive=true&limit=1000', {
+
             })
             const data = await res.json()
             setJobs(data.jobs || [])
@@ -97,14 +101,38 @@ export default function AdminJobsPage() {
         }
     }
 
+    const handleUpdateJobState = async (
+        jobId: string,
+        payload: { isActive?: boolean; archivedAt?: string | null },
+        confirmMsg?: string
+    ) => {
+        if (confirmMsg && !confirm(confirmMsg)) return
+        try {
+            const res = await fetch(`/api/jobs/${jobId}`, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(payload),
+            })
+            if (!res.ok) {
+                const err = await res.json().catch(() => ({}))
+                alert(err.error || 'Failed to update job status')
+                return
+            }
+            fetchJobs()
+        } catch {
+            alert('Failed to update job status')
+        }
+    }
+
     const handleDelete = async (jobId: string) => {
         if (!confirm('Are you sure you want to delete this job? This will also remove associated applications.')) return
 
-        const token = localStorage.getItem('token')
         try {
             const res = await fetch(`/api/jobs/${jobId}`, {
                 method: 'DELETE',
-                headers: { Authorization: `Bearer ${token}` },
+
             })
             if (res.ok) {
                 setJobs(prev => prev.filter(j => j.id !== jobId))
@@ -166,7 +194,6 @@ export default function AdminJobsPage() {
         }
 
         setEditSaving(true)
-        const token = localStorage.getItem('token')
 
         try {
             const payload = {
@@ -186,7 +213,6 @@ export default function AdminJobsPage() {
                 method: 'PUT',
                 headers: {
                     'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
                 },
                 body: JSON.stringify(payload),
             })
@@ -227,9 +253,12 @@ export default function AdminJobsPage() {
                 return false
             }
 
-            // Status filter
-            if (statusFilter === 'ACTIVE' && !job.isActive) return false
-            if (statusFilter === 'CLOSED' && job.isActive) return false
+            // Status filter (respects archivedAt and deadline expiration)
+            const eff = job.effectiveStatus || (job.archivedAt ? 'ARCHIVED' : !job.isActive ? 'CLOSED' : 'ACTIVE')
+            if (statusFilter === 'ACTIVE' && eff !== 'ACTIVE') return false
+            if (statusFilter === 'CLOSED' && eff !== 'CLOSED' && eff !== 'CLOSED_DEADLINE') return false
+            if (statusFilter === 'CLOSED_DEADLINE' && eff !== 'CLOSED_DEADLINE') return false
+            if (statusFilter === 'ARCHIVED' && eff !== 'ARCHIVED') return false
 
             // Text search
             if (searchQuery.trim()) {
@@ -348,6 +377,8 @@ export default function AdminJobsPage() {
                                     <option value="ALL">All Statuses</option>
                                     <option value="ACTIVE">Active Only</option>
                                     <option value="CLOSED">Closed Only</option>
+                                    <option value="CLOSED_DEADLINE">Deadline Expired</option>
+                                    <option value="ARCHIVED">Archived Only</option>
                                 </select>
                             </div>
                         </div>
@@ -514,6 +545,42 @@ export default function AdminJobsPage() {
                                                         Applicants ({applicants})
                                                     </Button>
                                                 </Link>
+
+                                                {!job.archivedAt && (
+                                                    <Button
+                                                        variant="outline"
+                                                        size="sm"
+                                                        onClick={() =>
+                                                            handleUpdateJobState(
+                                                                job.id,
+                                                                { isActive: !job.isActive },
+                                                                job.isActive ? 'Close this job and stop accepting applications?' : undefined
+                                                            )
+                                                        }
+                                                        className="gap-1.5 h-8 text-xs"
+                                                    >
+                                                        {job.isActive ? <XCircle className="w-3.5 h-3.5" /> : <RotateCcw className="w-3.5 h-3.5" />}
+                                                        {job.isActive ? 'Close Job' : 'Reopen'}
+                                                    </Button>
+                                                )}
+
+                                                <Button
+                                                    variant="outline"
+                                                    size="sm"
+                                                    onClick={() =>
+                                                        handleUpdateJobState(
+                                                            job.id,
+                                                            job.archivedAt
+                                                                ? { archivedAt: null, isActive: true }
+                                                                : { archivedAt: new Date().toISOString() },
+                                                            job.archivedAt ? undefined : 'Archive this job? It will be hidden from candidates and stop accepting applications.'
+                                                        )
+                                                    }
+                                                    className="gap-1.5 h-8 text-xs"
+                                                >
+                                                    <Archive className="w-3.5 h-3.5" />
+                                                    {job.archivedAt ? 'Unarchive' : 'Archive'}
+                                                </Button>
 
                                                 <Button
                                                     variant="outline"

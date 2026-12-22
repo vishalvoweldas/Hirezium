@@ -29,6 +29,7 @@
     "class-variance-authority": "^0.7.1",
     "cloudinary": "^2.5.1",
     "clsx": "^2.1.1",
+    "country-state-city": "^3.2.1",
     "date-fns": "^4.1.0",
     "framer-motion": "^11.15.0",
     "jsonwebtoken": "^9.0.2",
@@ -36,8 +37,8 @@
     "jspdf-autotable": "^5.0.7",
     "lucide-react": "^0.468.0",
     "multer": "^2.0.2",
-    "next": "^15.1.4",
-    "nodemailer": "^7.0.12",
+    "next": "15.5.31",
+    "nodemailer": "10.6.11",
     "pdf-parse": "^2.4.5",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
@@ -47,8 +48,8 @@
     "swr": "^2.4.1",
     "tailwind-merge": "^2.6.0",
     "tailwindcss-animate": "^1.0.7",
-    "xlsx": "^0.18.5",
-    "zod": "^3.24.1"
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/typography": "^0.5.19",

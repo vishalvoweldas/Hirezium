@@ -1,18 +1,32 @@
-import { NextRequest, NextResponse } from 'next/server'
-import { extractCloudinaryPublicId, generateSignedUrl, generateSignedCdnUrl } from '@/lib/cloudinary'
+import { NextResponse } from 'next/server'
+import { generateSignedUrl, generateSignedCdnUrl } from '@/lib/cloudinary'
+import { requireAuth, AuthenticatedRequest } from '@/lib/middleware'
+import { canUserAccessResume } from '@/lib/resume-access'
+import { checkFileScanAccess } from '@/lib/file-scan-gate'
+import { safeOutboundFetch } from '@/lib/ssrf-guard'
+
+const CLOUDINARY_ALLOWED_HOSTS = ['res.cloudinary.com', 'api.cloudinary.com']
 
 export const dynamic = 'force-dynamic'
 
 /**
  * GET /api/resume/view
- * Universal resume viewer and proxy that serves authenticated Cloudinary files.
- * Works across Admin, Recruiter, and Candidate roles, in new tabs, iframes, and Excel links.
+ * Authenticated resume viewer/proxy that serves Cloudinary raw files only to authorized users.
+ * - Requires authentication (cookie or Bearer token)
+ * - Enforces role/ownership checks via canUserAccessResume()
+ * - Rejects arbitrary external URLs (prevents SSRF)
+ * - Never sends wildcard CORS headers
  */
-export async function GET(request: NextRequest) {
+async function viewResumeHandler(request: AuthenticatedRequest) {
     try {
         const { searchParams } = new URL(request.url)
-        const fileParam = searchParams.get('url') || searchParams.get('publicId') || searchParams.get('file')
-        const isDownload = searchParams.get('download') === 'true' || searchParams.get('download') === '1'
+        const fileParam =
+            searchParams.get('url') ||
+            searchParams.get('publicId') ||
+            searchParams.get('file')
+        const isDownload =
+            searchParams.get('download') === 'true' ||
+            searchParams.get('download') === '1'
 
         if (!fileParam) {
             return NextResponse.json(
@@ -21,39 +35,78 @@ export async function GET(request: NextRequest) {
             )
         }
 
-        const extracted = extractCloudinaryPublicId(fileParam)
-        if (!extracted) {
+        const access = await canUserAccessResume(
+            request.user!.userId,
+            request.user!.role,
+            fileParam
+        )
+
+        if (!access.publicId) {
             return NextResponse.json(
-                { error: 'Invalid or missing resume identifier' },
+                { error: 'Invalid or unsupported resume identifier' },
                 { status: 400 }
             )
         }
 
-        const { publicId, extension } = extracted
-
-        // Generate signed download URL and CDN signed URL with a 2-hour window
-        const signedUrl = generateSignedUrl(publicId, 7200)
-        const cdnUrl = generateSignedCdnUrl(publicId)
-
-        // Attempt fetching file through Cloudinary endpoints
-        let upstreamRes = await fetch(signedUrl).catch(() => null)
-
-        if (!upstreamRes || !upstreamRes.ok) {
-            upstreamRes = await fetch(cdnUrl).catch(() => null)
+        if (!access.allowed) {
+            return NextResponse.json(
+                { error: 'Forbidden - You do not have permission to access this resume' },
+                { status: 403 }
+            )
         }
 
-        if ((!upstreamRes || !upstreamRes.ok) && fileParam.startsWith('http')) {
-            upstreamRes = await fetch(fileParam).catch(() => null)
+        const { publicId, extension } = access
+
+        // Mandatory fail-closed scan gate BEFORE generating any signed URL or streaming bytes
+        const scanAccess = await checkFileScanAccess(publicId, {
+            actorId: request.user!.userId,
+            actorRole: request.user!.role,
+        })
+        if (!scanAccess.allowed) {
+            return NextResponse.json(
+                {
+                    error: scanAccess.reason || 'File is not available until malware scanning completes.',
+                    scanStatus: scanAccess.status,
+                },
+                { status: 403 }
+            )
+        }
+
+        // Generate signed Cloudinary URLs only for the validated publicId
+        // Generate signed Cloudinary URL only for the validated, CLEAN publicId.
+        // Only fall back to signed CDN URL on 401/403/404 to avoid redundant bandwidth credits
+        // on upstream 5xx errors or size-limit rejections.
+        const signedUrl = generateSignedUrl(publicId, 300)
+        let fetchResult = await safeOutboundFetch(signedUrl, {
+            allowedHosts: CLOUDINARY_ALLOWED_HOSTS,
+            timeoutMs: 12_000,
+            maxBytes: 15 * 1024 * 1024,
+        })
+        let upstreamRes = fetchResult.ok ? fetchResult.response : undefined
+
+        const shouldTryCdnFallback =
+            !upstreamRes ||
+            upstreamRes.status === 401 ||
+            upstreamRes.status === 403 ||
+            upstreamRes.status === 404
+
+        if (shouldTryCdnFallback && fetchResult.error !== 'Upstream response exceeds maximum allowed size.') {
+            const cdnUrl = generateSignedCdnUrl(publicId)
+            fetchResult = await safeOutboundFetch(cdnUrl, {
+                allowedHosts: CLOUDINARY_ALLOWED_HOSTS,
+                timeoutMs: 12_000,
+                maxBytes: 15 * 1024 * 1024,
+            })
+            upstreamRes = fetchResult.ok ? fetchResult.response : undefined
         }
 
         if (!upstreamRes || !upstreamRes.ok) {
             console.error(`Cloudinary resume fetch failed for ${publicId}. Status: ${upstreamRes?.status}`)
             return NextResponse.json(
                 {
-                    error: 'Failed to retrieve resume from Cloudinary storage.',
-                    details: 'The document could not be accessed. Please verify that the file exists and has valid permissions.'
+                    error: 'Failed to retrieve resume from storage.',
                 },
-                { status: upstreamRes?.status || 404 }
+                { status: upstreamRes?.status === 404 ? 404 : 502 }
             )
         }
 
@@ -61,7 +114,6 @@ export async function GET(request: NextRequest) {
         const rawFileName = publicId.split('/').pop() || `Resume.${extension}`
         const sanitizedFileName = rawFileName.replace(/[^a-zA-Z0-9_.-]/g, '_')
 
-        // Determine correct Content-Type for inline rendering
         let contentType = 'application/octet-stream'
         if (extension === 'pdf') {
             contentType = 'application/pdf'
@@ -69,8 +121,6 @@ export async function GET(request: NextRequest) {
             contentType = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
         } else if (extension === 'doc') {
             contentType = 'application/msword'
-        } else {
-            contentType = upstreamRes.headers.get('content-type') || 'application/octet-stream'
         }
 
         const dispositionType = isDownload ? 'attachment' : 'inline'
@@ -81,15 +131,17 @@ export async function GET(request: NextRequest) {
                 'Content-Type': contentType,
                 'Content-Disposition': `${dispositionType}; filename="${sanitizedFileName}"`,
                 'Content-Length': arrayBuffer.byteLength.toString(),
-                'Cache-Control': 'private, no-transform, max-age=3600',
-                'Access-Control-Allow-Origin': '*',
+                'Cache-Control': 'private, no-store, max-age=0',
+                'X-Content-Type-Options': 'nosniff',
             },
         })
-    } catch (error: any) {
+    } catch (error) {
         console.error('Error serving resume preview:', error)
         return NextResponse.json(
-            { error: 'Failed to retrieve resume file', details: error.message },
+            { error: 'Failed to retrieve resume file' },
             { status: 500 }
         )
     }
 }
+
+export const GET = requireAuth(viewResumeHandler)

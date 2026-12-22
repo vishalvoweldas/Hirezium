@@ -13,6 +13,7 @@ import { getStatusColor } from '@/lib/utils'
 import ResumePreviewModal from '@/components/ResumePreviewModal'
 import ApplicationTimeline from '@/components/ApplicationTimeline'
 import ApplicationHistoryModal from '@/components/ApplicationHistoryModal'
+import ApplicantFiltersBar, { type ApplicantFiltersValue } from '@/components/shared/ApplicantFiltersBar'
 import {
     ArrowLeft,
     Search,
@@ -31,10 +32,19 @@ function AdminApplicantsContent() {
     const initialJobId = searchParams.get('jobId') || ''
 
     const [applications, setApplications] = useState<any[]>([])
+    const [totalCount, setTotalCount] = useState<number>(0)
+    const [availableLocations, setAvailableLocations] = useState<string[]>([])
+    const [hasUnspecifiedLocation, setHasUnspecifiedLocation] = useState<boolean>(false)
     const [jobs, setJobs] = useState<any[]>([])
     const [selectedJobId, setSelectedJobId] = useState<string>(initialJobId)
     const [loading, setLoading] = useState(true)
     const [searchTerm, setSearchTerm] = useState('')
+    const [filters, setFilters] = useState<ApplicantFiltersValue>({
+        status: 'ALL',
+        location: 'ALL',
+        experience: 'ALL',
+        candidateType: 'ALL',
+    })
     const [exporting, setExporting] = useState(false)
     const [previewResume, setPreviewResume] = useState<{ url: string | null; publicId?: string | null }>({
         url: null,
@@ -44,7 +54,7 @@ function AdminApplicantsContent() {
     const [historyModalOpen, setHistoryModalOpen] = useState(false)
 
     useEffect(() => {
-        fetchAllData()
+        fetchJobs()
     }, [])
 
     useEffect(() => {
@@ -53,39 +63,74 @@ function AdminApplicantsContent() {
         }
     }, [initialJobId])
 
-    const fetchAllData = async () => {
-        setLoading(true)
-        const token = localStorage.getItem('token')
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            fetchApplications()
+        }, 200)
+        return () => clearTimeout(timer)
+    }, [selectedJobId, filters, searchTerm])
+
+    const fetchJobs = async () => {
         try {
-            const [appsRes, jobsRes] = await Promise.all([
-                fetch('/api/applications', {
-                    headers: { Authorization: `Bearer ${token}` },
-                }),
-                fetch('/api/jobs?limit=1000', {
-                    headers: { Authorization: `Bearer ${token}` },
-                }),
-            ])
+            const jobsRes = await fetch('/api/jobs?limit=1000', {
 
-            const appsData = await appsRes.json()
+            })
             const jobsData = await jobsRes.json()
-
-            setApplications(appsData.applications || [])
             setJobs(jobsData.jobs || [])
         } catch (error) {
-            console.error('Failed to fetch data:', error)
+            console.error('Failed to fetch jobs:', error)
+        }
+    }
+
+    const fetchApplications = async () => {
+        setLoading(true)
+        try {
+            const params = new URLSearchParams()
+            if (selectedJobId) params.set('jobId', selectedJobId)
+            if (filters.status !== 'ALL') params.set('status', filters.status)
+            if (filters.location !== 'ALL') params.set('location', filters.location)
+            if (filters.experience !== 'ALL') params.set('experience', filters.experience)
+            if (filters.candidateType !== 'ALL') params.set('candidateType', filters.candidateType)
+            if (searchTerm.trim()) params.set('search', searchTerm.trim())
+
+            const appsRes = await fetch(`/api/applications?${params.toString()}`, {
+
+            })
+            const appsData = await appsRes.json()
+
+            setApplications(appsData.applications || [])
+            setTotalCount(appsData.totalCount ?? (appsData.applications?.length || 0))
+            setAvailableLocations(appsData.availableLocations || [])
+            setHasUnspecifiedLocation(Boolean(appsData.hasUnspecifiedLocation))
+        } catch (error) {
+            console.error('Failed to fetch applications:', error)
         } finally {
             setLoading(false)
         }
     }
 
+    const fetchAllData = () => {
+        fetchApplications()
+        fetchJobs()
+    }
+
+    const resetAllFilters = () => {
+        setSelectedJobId('')
+        setSearchTerm('')
+        setFilters({
+            status: 'ALL',
+            location: 'ALL',
+            experience: 'ALL',
+            candidateType: 'ALL',
+        })
+    }
+
     const updateStatus = async (appId: string, status: string) => {
-        const token = localStorage.getItem('token')
         try {
             const res = await fetch(`/api/applications/${appId}`, {
                 method: 'PUT',
                 headers: {
                     'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
                 },
                 body: JSON.stringify({ status }),
             })
@@ -99,35 +144,8 @@ function AdminApplicantsContent() {
         }
     }
 
-    // Filter by selected job and search term
-    const filteredApplications = applications.filter((app) => {
-        // Job filter
-        if (selectedJobId && app.jobId !== selectedJobId) {
-            return false
-        }
-
-        // Search filter
-        if (!searchTerm.trim()) return true
-
-        const term = searchTerm.toLowerCase()
-        const candidateName = [
-            app.candidate?.candidateProfile?.firstName,
-            app.candidate?.candidateProfile?.lastName,
-        ].filter(Boolean).join(' ').toLowerCase()
-
-        const email = (app.candidate?.email || '').toLowerCase()
-        const phone = (app.candidate?.candidateProfile?.phone || '').toLowerCase()
-        const jobTitle = (app.job?.title || '').toLowerCase()
-        const company = (app.job?.recruiter?.recruiterProfile?.companyName || '').toLowerCase()
-
-        return (
-            candidateName.includes(term) ||
-            email.includes(term) ||
-            phone.includes(term) ||
-            jobTitle.includes(term) ||
-            company.includes(term)
-        )
-    })
+    // Filtering is now performed directly at the backend/database level
+    const filteredApplications = applications
 
     // Selected job object
     const selectedJob = jobs.find((j) => j.id === selectedJobId)
@@ -135,7 +153,6 @@ function AdminApplicantsContent() {
     // Export handler
     const handleExportExcel = async (jobIdToExport?: string) => {
         setExporting(true)
-        const token = localStorage.getItem('token')
         const targetJobId = jobIdToExport !== undefined ? jobIdToExport : selectedJobId
 
         try {
@@ -147,7 +164,6 @@ function AdminApplicantsContent() {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
                 },
                 body: JSON.stringify({
                     jobId: targetJobId || undefined,
@@ -233,7 +249,7 @@ function AdminApplicantsContent() {
                                 View Applications
                             </h1>
                             <p className="text-xs sm:text-sm text-[#4A463B] mt-1">
-                                Showing <strong>{filteredApplications.length}</strong> of {applications.length} total applications
+                                Showing <strong>{filteredApplications.length}</strong> of {totalCount} total applications
                                 {selectedJob && (
                                     <span className="ml-1 text-[#0B3048] font-medium">
                                         for <strong>{selectedJob.title}</strong>
@@ -308,23 +324,30 @@ function AdminApplicantsContent() {
                             </div>
                         </div>
 
-                        {/* Quick filter pills */}
-                        {selectedJobId && (
-                            <div className="mt-3 pt-3 border-t border-[#E6E2D6] flex items-center justify-between text-xs">
-                                <div className="flex items-center gap-2">
-                                    <span className="text-[#8C877A]">Filtered by:</span>
-                                    <Badge variant="secondary" className="bg-[#B9F12F]/20 text-[#0B3048] border-[#B9F12F]/40 font-medium">
-                                        {selectedJob?.title}
-                                    </Badge>
-                                </div>
-                                <button
-                                    onClick={() => setSelectedJobId('')}
-                                    className="text-[#0B3048] font-semibold hover:underline text-xs"
-                                >
-                                    Clear Job Filter (Show All)
-                                </button>
-                            </div>
-                        )}
+                        {/* Advanced Backend Filters */}
+                        <ApplicantFiltersBar
+                            filters={filters}
+                            onChange={(next) => setFilters((prev) => ({ ...prev, ...next }))}
+                            onReset={resetAllFilters}
+                            availableLocations={availableLocations}
+                            hasUnspecifiedLocation={hasUnspecifiedLocation}
+                            extraActiveChips={[
+                                ...(selectedJobId
+                                    ? [{
+                                        key: 'job',
+                                        label: `Job: ${selectedJob?.title || selectedJobId}`,
+                                        onClear: () => setSelectedJobId(''),
+                                    }]
+                                    : []),
+                                ...(searchTerm.trim()
+                                    ? [{
+                                        key: 'search',
+                                        label: `Search: "${searchTerm.trim()}"`,
+                                        onClear: () => setSearchTerm(''),
+                                    }]
+                                    : []),
+                            ]}
+                        />
                     </Card>
                 </div>
 
@@ -344,16 +367,14 @@ function AdminApplicantsContent() {
                                     ? `No candidates found matching "${searchTerm}". Try adjusting your search term or select "All Job Openings".`
                                     : 'There are currently no candidate applications for this selection.'}
                             </p>
-                            {selectedJobId && (
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => setSelectedJobId('')}
-                                    className="mt-4 text-xs"
-                                >
-                                    View All Applications
-                                </Button>
-                            )}
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={resetAllFilters}
+                                className="mt-4 text-xs"
+                            >
+                                Reset All Filters
+                            </Button>
                         </CardContent>
                     </Card>
                 ) : (

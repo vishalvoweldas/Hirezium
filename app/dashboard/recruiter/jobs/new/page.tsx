@@ -48,13 +48,11 @@ export default function PostJobPage() {
 
         console.log('Submitting job data:', formData)
 
-        const token = localStorage.getItem('token')
         try {
             const res = await fetch('/api/jobs', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
                 },
                 body: JSON.stringify(formData),
             })

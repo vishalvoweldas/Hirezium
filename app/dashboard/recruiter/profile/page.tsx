@@ -29,15 +29,9 @@ export default function RecruiterProfilePage() {
     }, [])
 
     const fetchProfile = async () => {
-        const token = localStorage.getItem('token')
-        if (!token) {
-            router.push('/auth/login')
-            return
-        }
-
         try {
             const res = await fetch('/api/recruiter/profile', {
-                headers: { Authorization: `Bearer ${token}` },
+
             })
 
             if (!res.ok) {
@@ -78,7 +72,6 @@ export default function RecruiterProfilePage() {
         }
 
         try {
-            const token = localStorage.getItem('token')
             const body: any = {
                 companyName: formData.companyName,
                 companyWebsite: formData.companyWebsite,
@@ -96,7 +89,6 @@ export default function RecruiterProfilePage() {
                 method: 'PUT',
                 headers: {
                     'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
                 },
                 body: JSON.stringify(body),
             })

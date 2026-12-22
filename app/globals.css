@@ -371,3 +371,61 @@
     min-height: auto;
   }
 }
+
+/* ==========================================
+   HIREZIUM MOTION & INTERACTION SYSTEM
+   GPU-friendly transitions + reduced-motion accessibility
+========================================== */
+
+@layer utilities {
+  .hz-interactive-card {
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+                box-shadow 160ms cubic-bezier(0.22, 1, 0.36, 1),
+                border-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .hz-interactive-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px -8px rgba(6, 29, 41, 0.14);
+  }
+
+  .hz-interactive-card:active {
+    transform: translateY(0) scale(0.992);
+  }
+
+  .hz-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+select,
+textarea {
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+
+:focus-visible {
+  outline: 2px solid #0B3048;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .hz-interactive-card:hover,
+  .hz-interactive-card:active {
+    transform: none !important;
+  }
+}

@@ -1,4 +1,8 @@
-import * as XLSX from 'xlsx'
+import {
+    parseWorkbookSheet,
+    applyColumnMapping,
+    isValidEmailAddress,
+} from './excel-parser'
 
 export interface ParsedFileResult {
     emails: string[]
@@ -6,87 +10,63 @@ export interface ParsedFileResult {
 }
 
 /**
- * Extract email addresses from Excel file buffer
+ * Extract normalized candidate email addresses from an Excel file buffer.
+ * Uses the shared header-aware Excel parser (with fallback to scanning all cells
+ * when a spreadsheet has no recognizable email header).
  */
 export async function parseExcelFile(buffer: Buffer): Promise<ParsedFileResult> {
     try {
-        const workbook = XLSX.read(buffer, { type: 'buffer' })
-        const sheetName = workbook.SheetNames[0]
-        const worksheet = workbook.Sheets[sheetName]
+        const sheet = parseWorkbookSheet(buffer)
+        const mapped = applyColumnMapping(sheet.rawRows, sheet.detectedMapping)
 
-        // Convert to JSON
-        const data = XLSX.utils.sheet_to_json(worksheet, { header: 1 }) as any[][]
-
-        const emails: string[] = []
-        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-
-        // Extract emails from first column (skip header if present)
-        for (let i = 0; i < data.length; i++) {
-            const row = data[i]
-            if (row && row.length > 0) {
-                const cellValue = String(row[0]).trim()
-
-                // Validate email format
-                if (emailRegex.test(cellValue)) {
-                    emails.push(cellValue.toLowerCase())
+        let emails: string[] = []
+        if (sheet.detectedMapping.email) {
+            emails = mapped.rows
+                .filter((r) => r.status === 'valid' || r.status === 'missing_name')
+                .map((r) => r.normalizedEmail)
+        } else {
+            // Fallback: scan every cell in the sheet for valid email addresses
+            const seen = new Set<string>()
+            for (const row of sheet.rawRows) {
+                for (const value of Object.values(row.values)) {
+                    const candidate = String(value || '').trim().toLowerCase()
+                    if (isValidEmailAddress(candidate) && !seen.has(candidate)) {
+                        seen.add(candidate)
+                        emails.push(candidate)
+                    }
                 }
             }
         }
 
-        // Extract timestamp from SysMetadata sheet if it exists
-        let exportTimestamp: Date | undefined = undefined
-        if (workbook.SheetNames.includes('SysMetadata')) {
-            const metaSheet = workbook.Sheets['SysMetadata']
-            const metaData = XLSX.utils.sheet_to_json(metaSheet) as any[]
-            if (metaData && metaData.length > 0 && metaData[0].ExportTimestamp) {
-                exportTimestamp = new Date(metaData[0].ExportTimestamp)
-            }
-        }
-
-        // Remove duplicates and return
-        const uniqueEmails = [...new Set(emails)]
-
         return {
-            emails: uniqueEmails,
-            exportTimestamp
+            emails: Array.from(new Set(emails)),
+            exportTimestamp: sheet.exportTimestamp,
         }
     } catch (error) {
         console.error('Error parsing Excel file:', error)
-        throw new Error('Failed to parse Excel file. Please ensure it is a valid .xlsx file.')
+        throw new Error('Failed to parse Excel file. Please ensure it is a valid .xlsx or .xls file.')
     }
 }
 
-/**
- * Extract email addresses from PDF file buffer
- * Note: PDF support temporarily disabled due to Next.js compatibility issues
- */
-export async function parsePDFFile(buffer: Buffer): Promise<ParsedFileResult> {
-    throw new Error('PDF parsing is currently not supported. Please use Excel (.xlsx) files instead.')
+export async function parsePDFFile(_buffer: Buffer): Promise<ParsedFileResult> {
+    throw new Error('PDF parsing is currently not supported. Please use Excel (.xlsx or .xls) files instead.')
 }
 
-/**
- * Parse uploaded file and extract candidate emails
- * Currently supports Excel (.xlsx) format only
- */
 export async function parseUploadedFile(
     buffer: Buffer,
     filename: string
 ): Promise<ParsedFileResult> {
     const extension = filename.toLowerCase().split('.').pop()
 
-    if (extension === 'xlsx' || extension === 'xls') {
+    if (extension === 'xlsx' || extension === 'xls' || extension === 'csv') {
         return parseExcelFile(buffer)
     } else if (extension === 'pdf') {
-        throw new Error('PDF support is temporarily disabled. Please use Excel (.xlsx) files.')
+        throw new Error('PDF support is temporarily disabled. Please use Excel (.xlsx or .xls) files.')
     } else {
-        throw new Error('Unsupported file format. Please upload .xlsx files only.')
+        throw new Error('Unsupported file format. Please upload .xlsx, .xls, or .csv files.')
     }
 }
 
-/**
- * Validate email address format
- */
 export function isValidEmail(email: string): boolean {
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-    return emailRegex.test(email)
+    return isValidEmailAddress(email)
 }

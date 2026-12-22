@@ -23,15 +23,9 @@ export default function RecruiterDashboard() {
   }, []);
 
   const checkAuth = async () => {
-    const token = localStorage.getItem("token");
-    if (!token) {
-      router.push("/auth/login");
-      return;
-    }
-
     try {
       const res = await fetch("/api/auth/me", {
-        headers: { Authorization: `Bearer ${token}` },
+
       });
       if (!res.ok) throw new Error("Unauthorized");
       const data = await res.json();
@@ -48,10 +42,9 @@ export default function RecruiterDashboard() {
   };
 
   const fetchStats = async () => {
-    const token = localStorage.getItem("token");
     try {
       const res = await fetch("/api/jobs?mine=true", {
-        headers: { Authorization: `Bearer ${token}` },
+
       });
       const data = await res.json();
       const myJobs = data.jobs || [];
@@ -71,8 +64,12 @@ export default function RecruiterDashboard() {
     }
   };
 
-  const handleLogout = () => {
-    localStorage.removeItem("token");
+  const handleLogout = async () => {
+    try {
+      await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
+    } catch {
+      // Proceed to client cleanup even on network failure
+    }
     localStorage.removeItem("user");
     router.push("/");
   };

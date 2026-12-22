@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import { requireAuth, AuthenticatedRequest } from '@/lib/middleware'
 import { prisma } from '@/lib/prisma'
 
@@ -7,7 +7,14 @@ async function handler(request: AuthenticatedRequest) {
         const user = await prisma.user.findUnique({
             where: { id: request.user!.userId },
             include: {
-                candidateProfile: true,
+                candidateProfile: {
+                    include: {
+                        languages: true,
+                        educations: true,
+                        experiences: true,
+                        certifications: true,
+                    },
+                },
                 recruiterProfile: true,
             },
         })
@@ -25,6 +32,9 @@ async function handler(request: AuthenticatedRequest) {
                 email: user.email,
                 role: user.role,
                 approvalStatus: user.approvalStatus,
+                emailNotifications: user.emailNotifications,
+                jobAlerts: user.jobAlerts,
+                marketingOptOut: user.marketingOptOut,
                 profile: user.candidateProfile || user.recruiterProfile,
             },
         })

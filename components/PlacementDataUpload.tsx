@@ -35,12 +35,9 @@ export default function PlacementDataUpload() {
             formData.append('file', file)
             formData.append('clearExisting', clearExisting.toString())
 
-            const token = localStorage.getItem('token')
             const response = await fetch('/api/analytics/placements/upload', {
                 method: 'POST',
-                headers: {
-                    Authorization: `Bearer ${token}`
-                },
+
                 body: formData
             })
 

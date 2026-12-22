@@ -2,6 +2,11 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { requireRole, requireAuth, AuthenticatedRequest } from '@/lib/middleware'
 import { jobSchema } from '@/lib/validation'
+import {
+    parseJobDeadlineEndOfDay,
+    getEffectiveJobStatus,
+    isJobAcceptingApplications,
+} from '@/lib/job-status'
 import { UserRole } from '@prisma/client'
 
 // GET /api/jobs/[id] - Get job details (public)
@@ -15,8 +20,15 @@ export async function GET(
             where: { id },
             include: {
                 recruiter: {
-                    include: {
-                        recruiterProfile: true,
+                    select: {
+                        id: true,
+                        recruiterProfile: {
+                            select: {
+                                companyName: true,
+                                companyWebsite: true,
+                                location: true,
+                            },
+                        },
                     },
                 },
                 _count: {
@@ -36,6 +48,8 @@ export async function GET(
             ...job,
             // companyName: job.recruiter.recruiterProfile?.companyName, // Hidden as per request
             applicantCount: job._count.applications,
+            effectiveStatus: getEffectiveJobStatus(job),
+            isAcceptingApplications: isJobAcceptingApplications(job),
         })
     } catch (error) {
         console.error('Get job error:', error)
@@ -68,25 +82,15 @@ async function updateJobHandler(
         }
 
         // Check permissions (owner or admin)
-        console.log('Permission check:', {
-            jobRecruiterId: existingJob.recruiterId,
-            requestUserId: request.user!.userId,
-            requestUserRole: request.user!.role,
-            match: existingJob.recruiterId === request.user!.userId
-        })
-
         if (
             existingJob.recruiterId !== request.user!.userId &&
             request.user!.role !== UserRole.ADMIN
         ) {
-            console.log('Permission denied!')
             return NextResponse.json(
                 { error: 'Forbidden - You can only update your own jobs' },
                 { status: 403 }
             )
         }
-
-        console.log('Permission granted!')
 
         // Validate input (partial update allowed)
         const validatedData = jobSchema.partial().parse(body)
@@ -96,9 +100,18 @@ async function updateJobHandler(
 
         if (validatedData.deadline !== undefined) {
             if (validatedData.deadline && validatedData.deadline.trim() !== '') {
-                updateData.deadline = new Date(validatedData.deadline)
+                updateData.deadline = parseJobDeadlineEndOfDay(validatedData.deadline)
             } else {
                 updateData.deadline = null // Set to null if empty
+            }
+        }
+
+        if (validatedData.archivedAt !== undefined) {
+            if (validatedData.archivedAt) {
+                updateData.archivedAt = new Date(validatedData.archivedAt)
+                updateData.isActive = false
+            } else {
+                updateData.archivedAt = null
             }
         }
 
@@ -108,8 +121,15 @@ async function updateJobHandler(
             data: updateData,
             include: {
                 recruiter: {
-                    include: {
-                        recruiterProfile: true,
+                    select: {
+                        id: true,
+                        recruiterProfile: {
+                            select: {
+                                companyName: true,
+                                companyWebsite: true,
+                                location: true,
+                            },
+                        },
                     },
                 },
             },
@@ -124,7 +144,7 @@ async function updateJobHandler(
 
         if (error.name === 'ZodError') {
             return NextResponse.json(
-                { error: 'Invalid input', details: error.errors },
+                { error: 'Invalid input', details: error.issues },
                 { status: 400 }
             )
         }

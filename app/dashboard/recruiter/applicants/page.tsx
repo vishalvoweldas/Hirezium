@@ -18,10 +18,14 @@ import { getStatusColor } from '@/lib/utils'
 import ResumePreviewModal from '@/components/ResumePreviewModal'
 import ApplicationTimeline from '@/components/ApplicationTimeline'
 import ApplicationHistoryModal from '@/components/ApplicationHistoryModal'
-import { Download, X, Clock, Eye, ExternalLink } from 'lucide-react'
+import ApplicantFiltersBar, { type ApplicantFiltersValue } from '@/components/shared/ApplicantFiltersBar'
+import { Download, X, Clock, Eye, ExternalLink, Search } from 'lucide-react'
 
 export default function ApplicantsPage() {
     const [applications, setApplications] = useState<any[]>([])
+    const [totalCount, setTotalCount] = useState<number>(0)
+    const [availableLocations, setAvailableLocations] = useState<string[]>([])
+    const [hasUnspecifiedLocation, setHasUnspecifiedLocation] = useState<boolean>(false)
     const [loading, setLoading] = useState(true)
     const [selectedJob, setSelectedJob] = useState<string>('all')
     const [jobs, setJobs] = useState<any[]>([])
@@ -33,17 +37,29 @@ export default function ApplicantsPage() {
     const [historyModalOpen, setHistoryModalOpen] = useState(false)
     const [fromDate, setFromDate] = useState<string>('')
     const [toDate, setToDate] = useState<string>('')
+    const [searchTerm, setSearchTerm] = useState<string>('')
+    const [filters, setFilters] = useState<ApplicantFiltersValue>({
+        status: 'ALL',
+        location: 'ALL',
+        experience: 'ALL',
+        candidateType: 'ALL',
+    })
 
     useEffect(() => {
         fetchJobs()
-        fetchApplications()
     }, [])
 
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            fetchApplications()
+        }, 200)
+        return () => clearTimeout(timer)
+    }, [selectedJob, fromDate, toDate, filters, searchTerm])
+
     const fetchJobs = async () => {
-        const token = localStorage.getItem('token')
         try {
             const res = await fetch('/api/jobs?mine=true', {
-                headers: { Authorization: `Bearer ${token}` },
+
             })
             const data = await res.json()
             setJobs(data.jobs || [])
@@ -53,13 +69,26 @@ export default function ApplicantsPage() {
     }
 
     const fetchApplications = async () => {
-        const token = localStorage.getItem('token')
+        setLoading(true)
         try {
-            const res = await fetch('/api/applications', {
-                headers: { Authorization: `Bearer ${token}` },
+            const params = new URLSearchParams()
+            if (selectedJob !== 'all') params.set('jobId', selectedJob)
+            if (fromDate) params.set('fromDate', fromDate)
+            if (toDate) params.set('toDate', toDate)
+            if (filters.status !== 'ALL') params.set('status', filters.status)
+            if (filters.location !== 'ALL') params.set('location', filters.location)
+            if (filters.experience !== 'ALL') params.set('experience', filters.experience)
+            if (filters.candidateType !== 'ALL') params.set('candidateType', filters.candidateType)
+            if (searchTerm.trim()) params.set('search', searchTerm.trim())
+
+            const res = await fetch(`/api/applications?${params.toString()}`, {
+
             })
             const data = await res.json()
             setApplications(data.applications || [])
+            setTotalCount(data.totalCount ?? (data.applications?.length || 0))
+            setAvailableLocations(data.availableLocations || [])
+            setHasUnspecifiedLocation(Boolean(data.hasUnspecifiedLocation))
         } catch (error) {
             console.error('Failed to fetch applications:', error)
         } finally {
@@ -67,14 +96,25 @@ export default function ApplicantsPage() {
         }
     }
 
+    const resetAllFilters = () => {
+        setFromDate('')
+        setToDate('')
+        setSelectedJob('all')
+        setSearchTerm('')
+        setFilters({
+            status: 'ALL',
+            location: 'ALL',
+            experience: 'ALL',
+            candidateType: 'ALL',
+        })
+    }
+
     const updateStatus = async (appId: string, status: string) => {
-        const token = localStorage.getItem('token')
         try {
             await fetch(`/api/applications/${appId}`, {
                 method: 'PUT',
                 headers: {
                     'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
                 },
                 body: JSON.stringify({ status }),
             })
@@ -85,14 +125,13 @@ export default function ApplicantsPage() {
     }
 
     const handleExport = async (jobId: string, format: string) => {
-        const token = localStorage.getItem('token')
         let exportUrl = `/api/export/applicants/${jobId}?format=${format}&includeFull=true`
         if (fromDate) exportUrl += `&fromDate=${fromDate}`
         if (toDate) exportUrl += `&toDate=${toDate}`
 
         try {
             const res = await fetch(exportUrl, {
-                headers: { Authorization: `Bearer ${token}` },
+
             })
 
             const blob = await res.blob()
@@ -107,22 +146,8 @@ export default function ApplicantsPage() {
         }
     }
 
-    const filteredApplications = applications.filter(app => {
-        const matchesJob = selectedJob === 'all' || app.jobId === selectedJob
-        const appDate = new Date(app.appliedAt)
-
-        let matchesDate = true
-        if (fromDate) {
-            matchesDate = matchesDate && appDate >= new Date(fromDate)
-        }
-        if (toDate) {
-            const endToDate = new Date(toDate)
-            endToDate.setHours(23, 59, 59, 999)
-            matchesDate = matchesDate && appDate <= endToDate
-        }
-
-        return matchesJob && matchesDate
-    })
+    // Filtering is performed directly at the backend/database level
+    const filteredApplications = applications
 
     return (
         <div className="min-h-screen bg-[#FAF9F6] font-sans">
@@ -145,7 +170,7 @@ export default function ApplicantsPage() {
                     <div>
                         <h1 className="text-2xl sm:text-3xl font-heading font-extrabold text-[#0B3048]">Applicant Pipeline</h1>
                         <p className="text-xs sm:text-sm text-[#4A463B] mt-0.5">
-                            Manage candidate evaluation stages, audit logs, and resume screening
+                            Showing <strong>{filteredApplications.length}</strong> of {totalCount} candidate applications
                         </p>
                     </div>
                     {selectedJob !== 'all' && (
@@ -168,15 +193,15 @@ export default function ApplicantsPage() {
                 </div>
 
                 <Card className="border-[#E6E2D6] shadow-xs p-4 mb-6 bg-white">
-                    <div className="flex flex-wrap gap-4 items-end">
-                        <div className="flex-1 min-w-[200px]">
+                    <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+                        <div className="md:col-span-4">
                             <Label className="mb-1.5 block text-xs font-semibold text-[#0B3048]">Filter by Job</Label>
                             <Select value={selectedJob} onValueChange={setSelectedJob}>
-                                <SelectTrigger className="w-full text-xs border-[#E6E2D6] text-[#0B3048] bg-[#FAF9F6]">
+                                <SelectTrigger className="w-full text-xs border-[#E6E2D6] text-[#0B3048] bg-[#FAF9F6] h-10">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="all">All Jobs ({applications.length} Candidates)</SelectItem>
+                                    <SelectItem value="all">All Jobs ({totalCount} Candidates)</SelectItem>
                                     {jobs.map(job => (
                                         <SelectItem key={job.id} value={job.id}>{job.title}</SelectItem>
                                     ))}
@@ -184,7 +209,21 @@ export default function ApplicantsPage() {
                             </Select>
                         </div>
 
-                        <div className="w-40">
+                        <div className="md:col-span-4">
+                            <Label htmlFor="recruiter-search" className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-[#0B3048]">
+                                <Search className="w-3.5 h-3.5" />
+                                Search Candidates
+                            </Label>
+                            <Input
+                                id="recruiter-search"
+                                placeholder="Name, email, phone..."
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                                className="text-xs border-[#E6E2D6] text-[#0B3048] bg-[#FAF9F6] h-10"
+                            />
+                        </div>
+
+                        <div className="md:col-span-2">
                             <Label className="mb-1.5 block text-xs font-semibold text-[#0B3048]">From Date</Label>
                             <Input
                                 type="date"
@@ -194,7 +233,7 @@ export default function ApplicantsPage() {
                             />
                         </div>
 
-                        <div className="w-40">
+                        <div className="md:col-span-2">
                             <Label className="mb-1.5 block text-xs font-semibold text-[#0B3048]">To Date</Label>
                             <Input
                                 type="date"
@@ -203,23 +242,33 @@ export default function ApplicantsPage() {
                                 className="text-xs border-[#E6E2D6] text-[#0B3048] bg-[#FAF9F6] h-10"
                             />
                         </div>
-
-                        {(fromDate || toDate || selectedJob !== 'all') && (
-                            <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => {
-                                    setFromDate('')
-                                    setToDate('')
-                                    setSelectedJob('all')
-                                }}
-                                className="text-xs text-[#8C877A] hover:text-[#0B3048]"
-                            >
-                                <X className="w-3.5 h-3.5 mr-1" />
-                                Clear Filters
-                            </Button>
-                        )}
                     </div>
+
+                    <ApplicantFiltersBar
+                        filters={filters}
+                        onChange={(next) => setFilters((prev) => ({ ...prev, ...next }))}
+                        onReset={resetAllFilters}
+                        availableLocations={availableLocations}
+                        hasUnspecifiedLocation={hasUnspecifiedLocation}
+                        extraActiveChips={[
+                            ...(selectedJob !== 'all'
+                                ? [{
+                                    key: 'job',
+                                    label: `Job: ${jobs.find((j) => j.id === selectedJob)?.title || selectedJob}`,
+                                    onClear: () => setSelectedJob('all'),
+                                }]
+                                : []),
+                            ...(searchTerm.trim()
+                                ? [{
+                                    key: 'search',
+                                    label: `Search: "${searchTerm.trim()}"`,
+                                    onClear: () => setSearchTerm(''),
+                                }]
+                                : []),
+                            ...(fromDate ? [{ key: 'fromDate', label: `From: ${fromDate}`, onClear: () => setFromDate('') }] : []),
+                            ...(toDate ? [{ key: 'toDate', label: `To: ${toDate}`, onClear: () => setToDate('') }] : []),
+                        ]}
+                    />
                 </Card>
 
                 {loading ? (
@@ -228,8 +277,12 @@ export default function ApplicantsPage() {
                     </div>
                 ) : filteredApplications.length === 0 ? (
                     <Card className="border-[#E6E2D6] bg-white">
-                        <CardContent className="py-16 text-center">
-                            <p className="text-[#8C877A] text-sm">No applications found matching your selection.</p>
+                        <CardContent className="py-16 text-center space-y-3">
+                            <p className="text-[#0B3048] font-semibold text-sm">No applications match your selected filters.</p>
+                            <p className="text-[#8C877A] text-xs">Try adjusting Status, Location, Experience, Candidate Type, or Search criteria.</p>
+                            <Button variant="outline" size="sm" onClick={resetAllFilters} className="text-xs">
+                                Reset All Filters
+                            </Button>
                         </CardContent>
                     </Card>
                 ) : (

@@ -13,44 +13,217 @@ model User {
   password               String
   role                   UserRole          @default(CANDIDATE)
   approvalStatus         ApprovalStatus    @default(APPROVED)
+  tokenVersion           Int               @default(0)
+  emailNotifications     Boolean           @default(true)
+  jobAlerts              Boolean           @default(true)
+  marketingOptOut        Boolean           @default(false)
+  unsubscribeToken       String?           @unique
+  emailVerified          Boolean           @default(false)
+  emailVerifiedAt        DateTime?
+  emailVerificationTokenHash   String?     @unique
+  emailVerificationExpiresAt   DateTime?
+  emailVerificationRequestedAt DateTime?
   createdAt              DateTime          @default(now())
   updatedAt              DateTime          @updatedAt
   resetPasswordExpiresAt DateTime?
   resetPasswordToken     String?           @unique
+  resetPasswordRequestedAt DateTime?
+  mfaEnabled             Boolean           @default(false)
+  mfaSecretEncrypted     String?
+  mfaEnabledAt           DateTime?
+  mfaLastVerifiedStep    Int?
   applications           Application[]
   candidateProfile       CandidateProfile?
   jobs                   Job[]
   recruiterProfile       RecruiterProfile?
   savedJobs              SavedJob[]
+  linkedExternalRecords  ExternalCandidate[] @relation("LinkedExternalUser")
+  mfaRecoveryCodes       MfaRecoveryCode[]
+  mfaChallenges          MfaChallenge[]
 
   @@index([email])
   @@index([role])
   @@index([approvalStatus])
 }
 
-model CandidateProfile {
-  id                String   @id @default(cuid())
-  userId            String   @unique
-  phone             String?
-  location          String?
-  experience        Float?
-  skills            String[]
-  resumeUrl         String?
-  resumePublicId    String?
-  bio               String?
-  currentCompany    String?
-  noticePeriod      String?
-  currentRole       String?
-  currentCtc        String?
-  expectedCtc       String?
-  profileCompletion Int      @default(0)
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
-  firstName         String?
-  lastName          String?
-  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+model MfaRecoveryCode {
+  id        String    @id @default(cuid())
+  userId    String
+  codeHash  String
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, codeHash])
+  @@index([userId])
+}
+
+model MfaChallenge {
+  id         String    @id @default(cuid())
+  tokenHash  String    @unique
+  userId     String
+  purpose    String    // "VERIFY" | "ENROLL"
+  attempts   Int       @default(0)
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@index([expiresAt])
+}
+
+enum FileScanStatus {
+  PENDING_SCAN
+  CLEAN
+  QUARANTINED
+  SCAN_FAILED
+  LEGACY_UNSCANNED
+}
+
+model FileScanRecord {
+  id               String         @id @default(cuid())
+  ownerId          String
+  resourceType     String         // "RESUME" | "STAGE_UPLOAD" | "PLACEMENT_UPLOAD" | "EXTERNAL_IMPORT"
+  resourceId       String?
+  publicId         String         @unique
+  originalFilename String
+  mimeType         String
+  sizeBytes        Int
+  sha256Checksum   String
+  status           FileScanStatus @default(PENDING_SCAN)
+  scannerName      String?
+  scannerVersion   String?
+  scannedAt        DateTime?
+  resultMetadata   Json?
+  retryCount       Int            @default(0)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  @@index([ownerId])
+  @@index([status])
+  @@index([sha256Checksum])
+  @@index([resourceType, resourceId])
+}
+
+model CandidateProfile {
+  id                  String                   @id @default(cuid())
+  userId              String                   @unique
+  phone               String?
+  location            String?
+  addressLine1        String?
+  addressLine2        String?
+  area                String?
+  city                String?
+  state               String?
+  country             String?
+  postalCode          String?
+  profilePhotoUrl     String?
+  profilePhotoPublicId String?
+  experience          Float?
+  skills              String[]
+  softSkills          String[]                 @default([])
+  resumeUrl           String?
+  resumePublicId      String?
+  resumeText          String?
+  resumeParsedAt      DateTime?
+  resumeParseStatus   String?
+  resumeExtractedData Json?
+  searchVectorText    String?
+  bio                 String?
+  currentCompany      String?
+  noticePeriod        String?
+  currentRole         String?
+  currentCtc          String?
+  expectedCtc         String?
+  preferredJobTitles  String[]                 @default([])
+  preferredIndustries String[]                 @default([])
+  preferredLocations  String[]                 @default([])
+  preferredWorkModes  String[]                 @default([])
+  preferredJobTypes   String[]                 @default([])
+  willingToRelocate   Boolean                  @default(false)
+  linkedinUrl         String?
+  portfolioUrl        String?
+  profileCompletion   Int                      @default(0)
+  createdAt           DateTime                 @default(now())
+  updatedAt           DateTime                 @updatedAt
+  firstName           String?
+  lastName            String?
+  user                User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  languages           CandidateLanguage[]
+  educations          CandidateEducation[]
+  experiences         CandidateExperience[]
+  certifications      CandidateCertification[]
+
+  @@index([userId])
+  @@index([city, state, country])
+}
+
+model CandidateLanguage {
+  id                 String              @id @default(cuid())
+  candidateProfileId String
+  language           String
+  spokenProficiency  LanguageProficiency
+  readingProficiency LanguageProficiency?
+  writingProficiency LanguageProficiency?
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  candidateProfile   CandidateProfile    @relation(fields: [candidateProfileId], references: [id], onDelete: Cascade)
+
+  @@unique([candidateProfileId, language])
+  @@index([language])
+}
+
+model CandidateEducation {
+  id                 String           @id @default(cuid())
+  candidateProfileId String
+  qualification      String
+  degree             String
+  specialization     String?
+  institution        String
+  graduationYear     Int?
+  isPursuing         Boolean          @default(false)
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+  candidateProfile   CandidateProfile @relation(fields: [candidateProfileId], references: [id], onDelete: Cascade)
+
+  @@index([candidateProfileId])
+}
+
+model CandidateExperience {
+  id                 String           @id @default(cuid())
+  candidateProfileId String
+  company            String
+  jobTitle           String
+  startDate          DateTime
+  endDate            DateTime?
+  isCurrent          Boolean          @default(false)
+  description        String?
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+  candidateProfile   CandidateProfile @relation(fields: [candidateProfileId], references: [id], onDelete: Cascade)
+
+  @@index([candidateProfileId])
+}
+
+model CandidateCertification {
+  id                 String           @id @default(cuid())
+  candidateProfileId String
+  name               String
+  issuer             String?
+  issueDate          DateTime?
+  credentialUrl      String?
+  createdAt          DateTime         @default(now())
+  candidateProfile   CandidateProfile @relation(fields: [candidateProfileId], references: [id], onDelete: Cascade)
+
+  @@index([candidateProfileId])
+}
+
+enum LanguageProficiency {
+  BASIC
+  CONVERSATIONAL
+  PROFESSIONAL
+  NATIVE_BILINGUAL
 }
 
 model RecruiterProfile {
@@ -84,9 +257,11 @@ model Job {
   isRemote      Boolean       @default(false)
   workMode      WorkMode      @default(ON_SITE)
   companyLogo   String?
+  parsedRequirements Json?
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
   deadline      DateTime?
+  archivedAt    DateTime?
   applications  Application[]
   recruiter     User          @relation(fields: [recruiterId], references: [id], onDelete: Cascade)
   savedBy       SavedJob[]
@@ -113,16 +288,19 @@ model Application {
   utmSource    String?
   utmMedium    String?
   utmCampaign  String?
+  bulkCampaignId String?
   consentGiven Boolean           @default(true)
   candidate    User              @relation(fields: [candidateId], references: [id], onDelete: Cascade)
   job          Job               @relation(fields: [jobId], references: [id], onDelete: Cascade)
   statusHistory ApplicationStatusHistory[]
+  interviews    InterviewSchedule[]
 
   @@unique([jobId, candidateId])
   @@index([jobId])
   @@index([candidateId])
   @@index([status])
   @@index([utmSource])
+  @@index([bulkCampaignId])
 }
 
 model SavedJob {
@@ -204,21 +382,27 @@ model RecruiterInvitation {
   id          String           @id @default(cuid())
   email       String           @unique
   token       String           @unique
+  tokenHash   String?          @unique
   companyName String?
   status      InvitationStatus @default(PENDING)
   invitedBy   String?
   expiresAt   DateTime
+  revokedAt   DateTime?
+  lastSentAt  DateTime?
+  sendCount   Int              @default(1)
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
 
   @@index([email])
   @@index([token])
+  @@index([tokenHash])
 }
 
 enum InvitationStatus {
   PENDING
   ACCEPTED
   EXPIRED
+  REVOKED
 }
 
 enum EnquiryStatus {
@@ -365,6 +549,7 @@ model ExportHistory {
 
 model ContactEnquiry {
   id          String   @id @default(cuid())
+  referenceId String?  @unique
   name        String
   email       String
   phone       String?
@@ -377,6 +562,7 @@ model ContactEnquiry {
 
   @@index([status])
   @@index([category])
+  @@index([referenceId])
 }
 
 model ApplicationStatusHistory {
@@ -391,5 +577,273 @@ model ApplicationStatusHistory {
 
   @@index([applicationId])
   @@index([createdAt])
+}
+
+model InterviewSchedule {
+  id                    String          @id @default(cuid())
+  applicationId         String
+  roundName             String
+  interviewDate         DateTime
+  startTime             String
+  endTime               String
+  timeZone              String          @default("Asia/Kolkata")
+  mode                  InterviewMode   @default(ONLINE)
+  meetingLinkOrLocation String?
+  instructions          String?
+  status                InterviewStatus @default(SCHEDULED)
+  scheduledById         String?
+  cancellationReason    String?
+  reminderSentAt        DateTime?
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+  application           Application     @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId])
+  @@index([interviewDate])
+  @@index([status])
+}
+
+enum InterviewMode {
+  ONLINE
+  TELEPHONE
+  IN_PERSON
+}
+
+enum InterviewStatus {
+  SCHEDULED
+  RESCHEDULED
+  CANCELLED
+  COMPLETED
+}
+
+model EmailNotification {
+  id                String      @id @default(cuid())
+  eventType         String
+  idempotencyKey    String?     @unique
+  recipient         String
+  subject           String
+  templateId        String?
+  htmlBody          String
+  textBody          String
+  replyTo           String?
+  isTransactional   Boolean     @default(true)
+  status            EmailStatus @default(QUEUED)
+  providerMessageId String?
+  attemptCount      Int         @default(0)
+  maxAttempts       Int         @default(3)
+  nextRetryAt       DateTime?
+  errorClass        String?
+  lastError         String?
+  applicationId       String?
+  invitationId        String?
+  clientEnquiryId     String?
+  contactEnquiryId    String?
+  bulkCampaignId      String?
+  externalCandidateId String?
+  recipientSource     String?
+  lockedAt            DateTime?
+  lockedBy            String?
+  createdAt           DateTime    @default(now())
+  lastAttemptAt     DateTime?
+  acceptedAt        DateTime?
+  deliveredAt       DateTime?
+  bouncedAt         DateTime?
+
+  @@index([status])
+  @@index([eventType])
+  @@index([recipient])
+  @@index([nextRetryAt])
+  @@index([bulkCampaignId])
+  @@index([createdAt])
+}
+
+enum EmailStatus {
+  QUEUED
+  SENDING
+  ACCEPTED
+  DELIVERED
+  BOUNCED
+  FAILED
+  SKIPPED
+}
+
+model BulkEmailCampaign {
+  id                String             @id @default(cuid())
+  createdById       String
+  jobId             String?
+  subject           String
+  bodyTemplate      String
+  isDraft           Boolean            @default(false)
+  recipientSnapshot Json?
+  totalRecipients   Int                @default(0)
+  selectedCount     Int                @default(0)
+  eligibleCount     Int                @default(0)
+  excludedCount     Int                @default(0)
+  queuedCount       Int                @default(0)
+  sentCount         Int                @default(0)
+  failedCount       Int                @default(0)
+  skippedCount      Int                @default(0)
+  status            BulkCampaignStatus @default(PENDING)
+  lastProcessedAt   DateTime?
+  createdAt         DateTime           @default(now())
+  completedAt       DateTime?
+
+  @@index([createdById])
+  @@index([status])
+  @@index([jobId])
+}
+
+model CampaignTrackingEvent {
+  id             String   @id @default(cuid())
+  campaignId     String
+  notificationId String?
+  jobId          String?
+  recipientKey   String?
+  eventType      String
+  targetUrl      String?
+  ctaId          String?
+  ctaLabel       String?
+  createdAt      DateTime @default(now())
+
+  @@index([campaignId, eventType])
+  @@index([campaignId, ctaId])
+  @@index([jobId])
+  @@index([recipientKey])
+}
+
+enum BulkCampaignStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  PARTIAL_FAILURE
+  FAILED
+}
+
+model StageUploadBatch {
+  id              String   @id @default(cuid())
+  jobId           String
+  stage           Int
+  fileHash        String
+  uploadedById    String
+  progressedCount Int      @default(0)
+  rejectedCount   Int      @default(0)
+  selectedCount   Int      @default(0)
+  createdAt       DateTime @default(now())
+
+  @@unique([jobId, stage, fileHash])
+  @@index([jobId])
+}
+
+// -----------------------------------------------------------------------------
+// External Candidate Database & Unified Job Matching Intelligence
+// Completely isolated from User / CandidateProfile / Application records.
+// -----------------------------------------------------------------------------
+
+enum ExternalCandidateStatus {
+  UNREGISTERED
+  LINK_PENDING
+  REGISTERED
+}
+
+model ExternalCandidateImportBatch {
+  id             String              @id @default(cuid())
+  fileName       String
+  fileHash       String
+  source         String              @default("EXCEL_IMPORT")
+  importedById   String
+  totalRows      Int                 @default(0)
+  insertedCount  Int                 @default(0)
+  duplicateCount Int                 @default(0)
+  invalidCount   Int                 @default(0)
+  skippedCount   Int                 @default(0)
+  createdAt      DateTime            @default(now())
+  candidates     ExternalCandidate[]
+
+  @@index([importedById])
+  @@index([fileHash])
+  @@index([createdAt])
+}
+
+model ExternalCandidate {
+  id                    String                        @id @default(cuid())
+  email                 String                        @unique
+  rawEmail              String?
+  firstName             String?
+  middleName            String?
+  lastName              String?
+  fullName              String?
+  phone                 String?
+  city                  String?
+  state                 String?
+  country               String?
+  location              String?
+  experience            Float?
+  skills                String[]                      @default([])
+  currentCompany        String?
+  currentRole           String?
+  qualification         String?
+  resumeText            String?
+  searchVectorText      String?
+  source                String                        @default("EXCEL_IMPORT")
+  status                ExternalCandidateStatus       @default(UNREGISTERED)
+  contactPermission     Boolean                       @default(false)
+  permissionBasis       String?
+  unsubscribed          Boolean                       @default(false)
+  unsubscribedAt        DateTime?
+  unsubscribeToken      String?                       @unique
+  suppressedReason      String?
+  linkedUserId          String?
+  linkedAt              DateTime?
+  importBatchId         String?
+  rawMetadata           Json?
+  lastCampaignId        String?
+  lastContactedAt       DateTime?
+  createdAt             DateTime                      @default(now())
+  updatedAt             DateTime                      @updatedAt
+  importBatch           ExternalCandidateImportBatch? @relation(fields: [importBatchId], references: [id], onDelete: SetNull)
+  linkedUser            User?                         @relation("LinkedExternalUser", fields: [linkedUserId], references: [id], onDelete: SetNull)
+  auditLogs             ExternalCandidateAuditLog[]
+
+  @@index([status])
+  @@index([city])
+  @@index([experience])
+  @@index([importBatchId])
+  @@index([linkedUserId])
+  @@index([contactPermission, unsubscribed])
+}
+
+model ExternalCandidateAuditLog {
+  id                  String            @id @default(cuid())
+  externalCandidateId String
+  action              String
+  actorId             String?
+  actorRole           String?
+  details             Json?
+  createdAt           DateTime          @default(now())
+  externalCandidate   ExternalCandidate @relation(fields: [externalCandidateId], references: [id], onDelete: Cascade)
+
+  @@index([externalCandidateId])
+  @@index([action])
+  @@index([createdAt])
+}
+
+model MatchingFeedback {
+  id              String   @id @default(cuid())
+  jobId           String
+  candidateSource String   // 'REGISTERED' | 'EXTERNAL'
+  candidateId     String
+  reviewerId      String
+  reviewerRole    String
+  verdict         String   // 'RELEVANT' | 'NOT_RELEVANT' | 'WRONG_QUALIFICATION' | 'WRONG_EXPERIENCE' | 'WRONG_SKILL' | 'LOCATION_MISMATCH' | 'OTHER'
+  note            String?
+  matchScore      Int?
+  eligibility     String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@unique([jobId, candidateSource, candidateId, reviewerId])
+  @@index([jobId])
+  @@index([reviewerId])
+  @@index([verdict])
 }
 

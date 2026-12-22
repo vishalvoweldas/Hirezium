@@ -2,7 +2,11 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { requireRole, AuthenticatedRequest } from '@/lib/middleware'
 import { UserRole } from '@prisma/client'
+import { validateUploadedFile } from '@/lib/file-validation'
+import { scanFileBuffer, isMalwareScanningEnabled } from '@/lib/malware-scanner'
 import * as XLSX from 'xlsx'
+
+const MAX_PLACEMENT_UPLOAD_BYTES = 5 * 1024 * 1024 // 5MB
 
 interface PlacementRecord {
     year: number
@@ -22,18 +26,45 @@ async function uploadPlacementDataHandler(request: AuthenticatedRequest) {
             )
         }
 
-        // Validate file type
-        const fileName = file.name.toLowerCase()
-        if (!fileName.endsWith('.xlsx') && !fileName.endsWith('.xls')) {
+        // Read file and enforce extension, MIME, size, path safety, and real magic bytes
+        const arrayBuffer = await file.arrayBuffer()
+        const buffer = Buffer.from(arrayBuffer)
+        const validation = validateUploadedFile(buffer, file.name, file.type, {
+            allowedExtensions: ['xlsx', 'xls'],
+            maxBytes: MAX_PLACEMENT_UPLOAD_BYTES,
+        })
+        if (!validation.ok) {
             return NextResponse.json(
-                { error: 'Invalid file type. Only Excel files (.xlsx, .xls) are allowed.' },
+                { error: validation.error || 'Invalid Excel file.' },
                 { status: 400 }
             )
         }
 
-        // Read file
-        const arrayBuffer = await file.arrayBuffer()
-        const buffer = Buffer.from(arrayBuffer)
+        // Fail-closed malware scan when MALWARE_SCANNING_ENABLED="true"; deferred otherwise
+        if (isMalwareScanningEnabled()) {
+            const scanResult = await scanFileBuffer(buffer)
+            if (scanResult.verdict === 'QUARANTINED') {
+                return NextResponse.json(
+                    { error: 'Uploaded spreadsheet was quarantined by malware scanning.', scanStatus: 'QUARANTINED' },
+                    { status: 422 }
+                )
+            }
+            if (scanResult.verdict !== 'CLEAN') {
+                return NextResponse.json(
+                    { error: 'Malware scanning service is unavailable. Spreadsheet processing is blocked.', scanStatus: scanResult.verdict },
+                    { status: 503 }
+                )
+            }
+        } else {
+            console.warn(
+                JSON.stringify({
+                    type: 'MALWARE_SCAN_DEFERRED',
+                    timestamp: new Date().toISOString(),
+                    route: '/api/analytics/placements/upload',
+                    filename: validation.sanitizedName,
+                })
+            )
+        }
 
         // Parse Excel file
         const workbook = XLSX.read(buffer, { type: 'buffer' })

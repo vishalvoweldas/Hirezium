@@ -49,10 +49,9 @@ export default function ManageRecruitersPage() {
     }
 
     const fetchInvitations = async () => {
-        const token = localStorage.getItem('token')
         try {
             const res = await fetch('/api/admin/recruiters/invite', {
-                headers: { Authorization: `Bearer ${token}` },
+
             })
             const data = await res.json()
             setInvitations(data.invitations || [])
@@ -62,14 +61,13 @@ export default function ManageRecruitersPage() {
     }
 
     const fetchRecruiters = async () => {
-        const token = localStorage.getItem('token')
         try {
             const [pendingRes, approvedRes] = await Promise.all([
                 fetch('/api/admin/recruiters?status=PENDING', {
-                    headers: { Authorization: `Bearer ${token}` },
+
                 }),
                 fetch('/api/admin/recruiters?status=APPROVED', {
-                    headers: { Authorization: `Bearer ${token}` },
+
                 }),
             ])
 
@@ -89,14 +87,12 @@ export default function ManageRecruitersPage() {
 
         setInviting(true)
         setInviteResult(null)
-        const token = localStorage.getItem('token')
 
         try {
             const res = await fetch('/api/admin/recruiters/invite', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
                 },
                 body: JSON.stringify({
                     email: inviteEmail.trim(),
@@ -129,13 +125,11 @@ export default function ManageRecruitersPage() {
     }
 
     const handleResendInvite = async (email: string, companyName?: string) => {
-        const token = localStorage.getItem('token')
         try {
             const res = await fetch('/api/admin/recruiters/invite', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
                 },
                 body: JSON.stringify({ email, companyName }),
             })
@@ -153,11 +147,10 @@ export default function ManageRecruitersPage() {
 
     const handleDeleteInvite = async (id: string) => {
         if (!confirm('Are you sure you want to revoke this invitation?')) return
-        const token = localStorage.getItem('token')
         try {
             const res = await fetch(`/api/admin/recruiters/invite?id=${id}`, {
                 method: 'DELETE',
-                headers: { Authorization: `Bearer ${token}` },
+
             })
             if (res.ok) {
                 fetchInvitations()
@@ -177,13 +170,11 @@ export default function ManageRecruitersPage() {
     }
 
     const handleApproval = async (userId: string, status: 'APPROVED' | 'REJECTED') => {
-        const token = localStorage.getItem('token')
         try {
             await fetch('/api/admin/recruiters', {
                 method: 'PUT',
                 headers: {
                     'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
                 },
                 body: JSON.stringify({ userId, approvalStatus: status }),
             })

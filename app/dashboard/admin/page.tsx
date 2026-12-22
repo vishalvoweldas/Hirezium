@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { Users, Briefcase, FileText, UserCheck, LogOut, Settings, Megaphone, TrendingUp, BarChart3, Mail, Upload } from 'lucide-react'
+import { Users, Briefcase, FileText, UserCheck, LogOut, Settings, Megaphone, TrendingUp, BarChart3, Mail, Upload, Database, Activity, BrainCircuit, ArrowRight } from 'lucide-react'
 import { BrandLogo } from '@/components/BrandLogo'
 
 export default function AdminDashboard() {
@@ -24,15 +24,9 @@ export default function AdminDashboard() {
     }, [])
 
     const checkAuth = async () => {
-        const token = localStorage.getItem('token')
-        if (!token) {
-            router.push('/auth/login')
-            return
-        }
-
         try {
             const res = await fetch('/api/auth/me', {
-                headers: { Authorization: `Bearer ${token}` },
+
             })
             if (!res.ok) throw new Error('Unauthorized')
             const data = await res.json()
@@ -47,23 +41,22 @@ export default function AdminDashboard() {
     }
 
     const fetchStats = async () => {
-        const token = localStorage.getItem('token')
         try {
             const [recruitersRes, jobsRes, appsRes, candidatesRes, allRecruitersRes] = await Promise.all([
                 fetch('/api/admin/recruiters?status=PENDING', {
-                    headers: { Authorization: `Bearer ${token}` },
+
                 }),
                 fetch('/api/jobs?limit=1000', {
-                    headers: { Authorization: `Bearer ${token}` },
+
                 }),
                 fetch('/api/applications', {
-                    headers: { Authorization: `Bearer ${token}` },
+
                 }),
                 fetch('/api/admin/candidates', {
-                    headers: { Authorization: `Bearer ${token}` },
+
                 }),
                 fetch('/api/admin/recruiters?status=APPROVED', {
-                    headers: { Authorization: `Bearer ${token}` },
+
                 }),
             ])
 
@@ -87,8 +80,12 @@ export default function AdminDashboard() {
         }
     }
 
-    const handleLogout = () => {
-        localStorage.removeItem('token')
+    const handleLogout = async () => {
+        try {
+            await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' })
+        } catch {
+            // Proceed to client cleanup even on network failure
+        }
         localStorage.removeItem('user')
         router.push('/')
     }
@@ -181,6 +178,41 @@ export default function AdminDashboard() {
                         </CardContent>
                     </Card>
                 </div>
+
+                {/* Featured Candidate Intelligence Hub Card */}
+                <Card
+                    className="mb-6 bg-gradient-to-br from-[#061D29] to-[#0B3048] text-[#FAF9F6] border-[#0B3048] border-b-4 border-b-[#B9F12F] hover:shadow-lg transition-all cursor-pointer p-5 sm:p-6"
+                    onClick={() => router.push('/dashboard/admin/candidate-intelligence')}
+                >
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div className="flex items-start gap-3.5">
+                            <div className="w-11 h-11 rounded-xl bg-[#B9F12F]/15 border border-[#B9F12F]/40 text-[#B9F12F] flex items-center justify-center shrink-0">
+                                <BrainCircuit className="w-6 h-6" />
+                            </div>
+                            <div className="space-y-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <CardTitle className="text-base sm:text-lg font-heading font-bold text-white">
+                                        Candidate Intelligence Hub
+                                    </CardTitle>
+                                    <span className="text-[10px] font-bold font-mono bg-[#B9F12F] text-[#061D29] px-2 py-0.5 rounded">
+                                        HUB
+                                    </span>
+                                </div>
+                                <p className="text-xs sm:text-sm text-[#FAF9F6]/80 leading-relaxed max-w-2xl">
+                                    Manage candidate databases, discover job matches, launch recruitment campaigns, and track performance from one centralized workspace.
+                                </p>
+                            </div>
+                        </div>
+                        <Button
+                            type="button"
+                            size="sm"
+                            className="bg-[#B9F12F] hover:bg-[#CCFF33] text-[#061D29] font-bold text-xs min-h-[40px] px-4 shrink-0 self-start sm:self-center"
+                        >
+                            Open Hub
+                            <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
+                        </Button>
+                    </div>
+                </Card>
 
                 {/* Quick Actions */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -312,6 +344,45 @@ export default function AdminDashboard() {
                         </div>
                         <p className="text-xs text-[#4A463B] leading-relaxed">
                             Upload placement data via spreadsheet to update the home page showcase
+                        </p>
+                    </Card>
+
+                    <Card
+                        className="bg-white border-[#E6E2D6] hover:border-[#0B3048]/40 transition-all cursor-pointer shadow-xs p-5 card-hover"
+                        onClick={() => router.push('/dashboard/admin/external-candidates')}
+                    >
+                        <div className="flex items-start justify-between gap-3 mb-2">
+                            <div className="flex items-center gap-2.5">
+                                <div className="w-8 h-8 rounded-md bg-[#0B3048] text-[#B9F12F] flex items-center justify-center">
+                                    <Database className="w-4 h-4" />
+                                </div>
+                                <CardTitle className="text-sm font-bold text-[#0B3048]">
+                                    External Candidate DB &amp; Matching
+                                </CardTitle>
+                            </div>
+                            <span className="text-[10px] font-bold font-mono bg-[#B9F12F]/25 text-[#0B3048] border border-[#B9F12F]/50 px-2 py-0.5 rounded">
+                                NEW
+                            </span>
+                        </div>
+                        <p className="text-xs text-[#4A463B] leading-relaxed">
+                            External records, Excel/CSV import, unified job matching &amp; audit logs
+                        </p>
+                    </Card>
+
+                    <Card
+                        className="bg-white border-[#E6E2D6] hover:border-[#0B3048]/40 transition-all cursor-pointer shadow-xs p-5 card-hover"
+                        onClick={() => router.push('/dashboard/admin/email-logs')}
+                    >
+                        <div className="flex items-center gap-2.5 mb-2">
+                            <div className="w-8 h-8 rounded-md bg-[#0B3048] text-[#B9F12F] flex items-center justify-center">
+                                <Activity className="w-4 h-4" />
+                            </div>
+                            <CardTitle className="text-sm font-bold text-[#0B3048]">
+                                Email Delivery &amp; Logs
+                            </CardTitle>
+                        </div>
+                        <p className="text-xs text-[#4A463B] leading-relaxed">
+                            SMTP health check, controlled test email, outbox logs &amp; retries
                         </p>
                     </Card>
 
