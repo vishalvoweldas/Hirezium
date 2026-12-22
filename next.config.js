@@ -38,6 +38,7 @@ const securityHeaders = [
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   outputFileTracingRoot: path.join(__dirname),
+  serverExternalPackages: ['pdf-parse', 'pdfjs-dist'],
   poweredByHeader: false,
   productionBrowserSourceMaps: false,
   typescript: {

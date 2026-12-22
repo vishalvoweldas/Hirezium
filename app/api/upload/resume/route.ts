@@ -111,6 +111,9 @@ async function handler(request: AuthenticatedRequest) {
                 parseStatus = extraction.status
                 const resumeText = extraction.text
                 extractedChars = extraction.charCount
+                if (extraction.status === 'PARSE_FAILED' && extraction.error) {
+                    console.warn('Resume text extraction failed:', extraction.error)
+                }
 
                 const existingProfile = await prisma.candidateProfile.findUnique({
                     where: { userId: request.user!.userId },
