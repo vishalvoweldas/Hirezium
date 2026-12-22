@@ -39,6 +39,13 @@ const securityHeaders = [
 const nextConfig = {
   outputFileTracingRoot: path.join(__dirname),
   serverExternalPackages: ['pdf-parse', 'pdfjs-dist'],
+  outputFileTracingIncludes: {
+    '/api/**': [
+      './node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs',
+      './node_modules/pdfjs-dist/build/pdf.worker.mjs',
+      './node_modules/pdf-parse/**/*',
+    ],
+  },
   poweredByHeader: false,
   productionBrowserSourceMaps: false,
   typescript: {
